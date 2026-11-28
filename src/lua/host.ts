@@ -129,8 +129,13 @@ export class ScriptHost {
     };
     if (phase === 'stage') {
       const before = queue.length + hxQueue.length;
-      addFile(`stages/${ps.stageName}.lua`);
-      addFile(`stages/${ps.stageName}.hx`);
+      const sn = ps.stageName;
+      for (const n of new Set([sn, sn.toLowerCase(), sn.replace(/ /g, '-'), sn.replace(/ /g, '_')])) {
+        for (const d of ['stages', 'data/stages', `stages/${n}`, `data/stages/${n}`]) {
+          const b = d.endsWith('/' + n) ? `${d}/stage` : `${d}/${n}`;
+          addFile(`${b}.lua`); addFile(`${b}.hx`);
+        }
+      }
       if (queue.length + hxQueue.length > before) this.stageHandledByScript = true;
     } else {
     addDir('scripts');
