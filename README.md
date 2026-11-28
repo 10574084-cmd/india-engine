@@ -108,3 +108,14 @@ Nueva pantalla **Mods** en el menú principal: catálogo de mods ya portados (`s
 - `Camera`: `setFilters`, `fill`, `stopFX/stopFlash/stopFade/stopShake`, `scrollX/Y`, etc.
 - `triggerEvent('Change Character', …)` con un personaje no precargado lo carga bajo demanda.
 - Ventanas (mover/redimensionar la ventana del juego): no se soporta, a propósito.
+
+## Formatos de stage soportados
+
+Un stage se busca por nombre (con variantes de mayúsculas, espacios/guiones) en `stages/`, `data/stages/`, `stages/<n>/stage.*` y `data/stages/<n>/`:
+
+- **Psych** `.json` (0.7 / 1.0 con `objects`, y variantes antiguas con `bf`/`dad`/`gf`, `cameraZoom`, etc.), **Lua** (`.lua`) y **HScript** (`.hx`).
+- **V-Slice / FNF 0.5+** `.json` (`props`, `characters`, `cameraZoom`, `zIndex`, animaciones sparrow, rectángulos `#RRGGBB`).
+- **Codename Engine** `.xml` (`<sprite>`, `<solid>`, `<boyfriend>`, `<dad>`, `<girlfriend>`, `<anim>`).
+- Nombres de stage de otros motores (`halloween`, `christmas`, `warzone`…) se asignan al stage vanilla equivalente si el mod no trae el suyo.
+
+En V-Slice y Codename las posiciones de los personajes son de los pies; el motor las convierte al tamaño del personaje (aproximado).
