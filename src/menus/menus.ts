@@ -210,7 +210,7 @@ export class MenuState implements State {
       const o = this.options, n = o.length;
       if (up) this.optSel = (this.optSel + n - 1) % n;
       if (down) this.optSel = (this.optSel + 1) % n;
-      if (ok) { o[this.optSel].set(); this.e.savePrefs(); if (this.screen === 'controls') return; }
+      if (ok) { const selected = o[this.optSel]; selected.set(); this.e.savePrefs(); if (selected.name === 'Controls') return; }
       if (this.optSel === n - 1) {
         if (left) { this.e.prefs.noteOffset -= 5; this.e.savePrefs(); }
         if (right) { this.e.prefs.noteOffset += 5; this.e.savePrefs(); }
