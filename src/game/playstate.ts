@@ -135,6 +135,7 @@ export class PlayState implements State {
   private lastBeat = -9999;
   private lastSection = -1;
   private hitsoundBuf: AudioBuffer | null = null;
+  private freeplayHeyBuf: AudioBuffer | null = null;
   private missBufs: (AudioBuffer | null)[] = [];
   private introSounds: (AudioBuffer | null)[] = [];
   private pauseSel = 0;
@@ -245,6 +246,7 @@ export class PlayState implements State {
 
     // sonidos
     this.hitsoundBuf = await assets.sound('hitsound');
+    this.freeplayHeyBuf = await assets.sound('LockChime');
     this.missBufs = await Promise.all([1, 2, 3].map(i => assets.sound('missnote' + i)));
     const pix = this.isPixelStage ? '-pixel' : '';
     this.introSounds = await Promise.all(['intro3', 'intro2', 'intro1', 'introGo'].map(n => assets.sound(n + pix).then(b => b ?? assets.sound(n))));
@@ -987,6 +989,7 @@ export class PlayState implements State {
     this.boyfriend.playAnim('hey', true);
     this.boyfriend.specialAnim = true;
     this.boyfriend.heyTimer = 0.6;
+    if (this.freeplayHeyBuf) this.e.audio.playSound(this.freeplayHeyBuf, 1);
   }
 
   private updateFreeplaySing(dt: number) {
