@@ -954,7 +954,7 @@ export class PlayState implements State {
     if (this.cpuControlled) {
       if (this.prefs.freeplayCharacterControls) for (const q of inp.queue) {
         if (!q.down) continue;
-        if (q.code === 'Space') this.playFreeplayHey();
+        if (q.code === (this.prefs.freeplayHeyKey || 'Space')) this.playFreeplayHey();
         else { const d = dirOf(q.code); if (d >= 0) this.playFreeplaySing(d); }
       }
       return;

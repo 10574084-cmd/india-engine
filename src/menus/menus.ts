@@ -10,6 +10,12 @@ import { stageForSong } from '../game/chart';
 export interface SongEntry { song: string; mod: string; week: string; color: number; icon: string; diffs: string[]; weekName: string }
 
 const rgb = (c: number) => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
+const keyLabel = (code: string) => ({
+  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+  Space: 'SPACE', Enter: 'ENTER', Escape: 'ESC', Backspace: 'BACKSPACE',
+  Tab: 'TAB', ShiftLeft: 'LEFT SHIFT', ShiftRight: 'RIGHT SHIFT',
+  ControlLeft: 'LEFT CTRL', ControlRight: 'RIGHT CTRL', AltLeft: 'LEFT ALT', AltRight: 'RIGHT ALT',
+} as Record<string, string>)[code] ?? code.replace(/^Key/, '').replace(/^Digit/, '');
 
 /** Lista canciones de weeks/*.json del juego base y de cada mod. */
 export async function discoverSongs(e: Engine): Promise<SongEntry[]> {
@@ -49,7 +55,7 @@ export async function discoverSongs(e: Engine): Promise<SongEntry[]> {
 
 export const diffSuffix = (d: string) => (d.toLowerCase() === 'normal' ? '' : '-' + d.toLowerCase().replace(/ /g, '-'));
 
-type Screen = 'title' | 'main' | 'freeplay' | 'mods' | 'options' | 'credits';
+type Screen = 'title' | 'main' | 'freeplay' | 'mods' | 'options' | 'controls' | 'credits';
 
 export class MenuState implements State {
   screen: Screen = 'title';
@@ -59,6 +65,8 @@ export class MenuState implements State {
   t = 0;
   msg = '';
   private optSel = 0;
+  private controlsSel = 0;
+  private controlCapture: string | null = null;
   /** filtro de Freeplay por mod ('' = todos) */
   filterMod = '';
   query = ''; searchFocus = false; modSel = 0;
@@ -103,6 +111,16 @@ export class MenuState implements State {
     }
   }
 
+  private get controlRows(): { id: 'up' | 'down' | 'left' | 'right' | 'hey'; label: string }[] {
+    return [
+      { id: 'up', label: 'ARROW UP' },
+      { id: 'down', label: 'ARROW DOWN' },
+      { id: 'left', label: 'ARROW LEFT' },
+      { id: 'right', label: 'ARROW RIGHT' },
+      { id: 'hey', label: 'HEY!' },
+    ];
+  }
+
   private get options() {
     const p = this.e.prefs;
     return [
@@ -116,6 +134,7 @@ export class MenuState implements State {
       { name: 'Botplay', get: () => p.botplay, set: () => { p.botplay = !p.botplay; } },
       { name: 'Freeplay Character Controls', toggle: true, desc: 'Flechas/WASD hacen cantar a BF sin notas; SPACE reproduce Hey! si existe.',
         get: () => p.freeplayCharacterControls, set: () => { p.freeplayCharacterControls = !p.freeplayCharacterControls; } },
+      { name: 'Controls', desc: 'Cambia las teclas de las cuatro direcciones y la animación Hey.', get: () => true, set: () => { this.screen = 'controls'; this.controlsSel = 0; this.controlCapture = null; } },
       { name: 'Practice Mode', get: () => p.practice, set: () => { p.practice = !p.practice; } },
       { name: 'Hitsound', get: () => p.hitsoundVolume > 0, set: () => { p.hitsoundVolume = p.hitsoundVolume > 0 ? 0 : 0.5; } },
       { name: 'Time Bar: ' + p.timeBarType, get: () => true, set: () => { const o = ['Time Left', 'Time Elapsed', 'Song Name', 'Disabled'] as const; p.timeBarType = o[(o.indexOf(p.timeBarType) + 1) % 4]; } },
@@ -154,11 +173,44 @@ export class MenuState implements State {
       if (ok) void this.play(s);
       return;
     }
+    if (this.screen === 'controls') {
+      if (this.controlCapture) {
+        if (code === 'Escape') { this.controlCapture = null; return; }
+        const row = this.controlRows.find(r => r.id === this.controlCapture);
+        const prefs = this.e.prefs;
+        if (row?.id === 'hey') {
+          prefs.freeplayHeyKey = code;
+        } else if (row) {
+          const uiKey = 'ui' + row.id[0].toUpperCase() + row.id.slice(1);
+          for (const id of ['up', 'down', 'left', 'right']) {
+            if (id === row.id) continue;
+            const otherUi = 'ui' + id[0].toUpperCase() + id.slice(1);
+            prefs.keys[id] = (prefs.keys[id] ?? []).filter(k => k !== code);
+            prefs.keys[otherUi] = (prefs.keys[otherUi] ?? []).filter(k => k !== code);
+          }
+          prefs.keys[row.id] = [code];
+          prefs.keys[uiKey] = [code];
+        }
+        this.e.savePrefs();
+        this.controlCapture = null;
+        return;
+      }
+      if (back || code === 'Escape') {
+        this.screen = 'options';
+        this.optSel = this.options.findIndex(o => o.name === 'Controls');
+        return;
+      }
+      const n = this.controlRows.length;
+      if (up) this.controlsSel = (this.controlsSel + n - 1) % n;
+      if (down) this.controlsSel = (this.controlsSel + 1) % n;
+      if (ok) this.controlCapture = this.controlRows[this.controlsSel].id;
+      return;
+    }
     if (this.screen === 'options') {
       const o = this.options, n = o.length;
       if (up) this.optSel = (this.optSel + n - 1) % n;
       if (down) this.optSel = (this.optSel + 1) % n;
-      if (ok) { o[this.optSel].set(); this.e.savePrefs(); }
+      if (ok) { o[this.optSel].set(); this.e.savePrefs(); if (this.screen === 'controls') return; }
       if (this.optSel === n - 1) {
         if (left) { this.e.prefs.noteOffset -= 5; this.e.savePrefs(); }
         if (right) { this.e.prefs.noteOffset += 5; this.e.savePrefs(); }
@@ -299,11 +351,33 @@ export class MenuState implements State {
         const i = first + k, y = 125 + k * 42;
         const on = o.get();
         this.text(ctx, o.name, 330, y, 28, 'left', i === this.optSel ? 1 : 0.5);
-        if (!/:|\(/.test(o.name)) this.text(ctx, on ? 'ON' : 'OFF', 900, y, 28, 'left', i === this.optSel ? 1 : 0.5, on ? '#7fff7f' : '#ff8f8f');
+        if (o.name !== 'Controls' && !/:|\(/.test(o.name)) this.text(ctx, on ? 'ON' : 'OFF', 900, y, 28, 'left', i === this.optSel ? 1 : 0.5, on ? '#7fff7f' : '#ff8f8f');
         if (o.desc && i === this.optSel) this.text(ctx, o.desc, W / 2, H - 30, 18, 'center', 0.7);
       });
       if (first > 0) this.text(ctx, '▲', W / 2, 100, 20, 'center', 0.6);
       if (first + VIS < all.length) this.text(ctx, '▼', W / 2, 125 + VIS * 42, 20, 'center', 0.6);
+      return;
+    }
+    if (this.screen === 'controls') {
+      this.text(ctx, 'CONTROLS', W / 2, 70, 56, 'center');
+      this.controlRows.forEach((row, i) => {
+        const y = 175 + i * 78;
+        const selected = i === this.controlsSel;
+        if (selected) {
+          ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(250, y - 28, 780, 56);
+          ctx.strokeStyle = this.controlCapture === row.id ? '#ffcc66' : '#7fe3ff';
+          ctx.lineWidth = 3; ctx.strokeRect(250, y - 28, 780, 56); ctx.restore();
+        }
+        const assigned = row.id === 'hey'
+          ? [this.e.prefs.freeplayHeyKey || 'Space']
+          : (this.e.prefs.keys[row.id] ?? []);
+        const shown = this.controlCapture === row.id
+          ? 'PRESS A KEY...'
+          : (assigned.length ? assigned.map(keyLabel).join(' / ') : 'UNBOUND');
+        this.text(ctx, row.label + ' =', 300, y, 27, 'left', selected ? 1 : 0.55);
+        this.text(ctx, shown, 850, y, 27, 'center', selected ? 1 : 0.65, this.controlCapture === row.id ? '#ffcc66' : '#fff');
+      });
+      this.text(ctx, 'ENTER: CHANGE KEY   ·   ESC: BACK', W / 2, H - 45, 20, 'center', 0.75);
       return;
     }
     if (this.screen === 'credits') {
