@@ -960,7 +960,7 @@ export class PlayState implements State {
       return;
     }
     for (const q of inp.queue) {
-      if (q.down && q.code === 'Space' && this.prefs.freeplayCharacterControls) this.playFreeplayHey();
+      if (q.down && q.code === (this.prefs.freeplayHeyKey || 'Space') && this.prefs.freeplayCharacterControls) this.playFreeplayHey();
       const d = dirOf(q.code);
       if (d < 0) continue;
       const pos = this.cond.songPosition - (nowPerf - q.time) * this.playbackRate;
