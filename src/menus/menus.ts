@@ -114,6 +114,8 @@ export class MenuState implements State {
       { name: 'Camera Zooms', get: () => p.camZooms, set: () => { p.camZooms = !p.camZooms; } },
       { name: 'Low Quality', get: () => p.lowQuality, set: () => { p.lowQuality = !p.lowQuality; } },
       { name: 'Botplay', get: () => p.botplay, set: () => { p.botplay = !p.botplay; } },
+      { name: 'Freeplay Character Controls', toggle: true, desc: 'Flechas/WASD hacen cantar a BF sin notas; SPACE reproduce Hey! si existe.',
+        get: () => p.freeplayCharacterControls, set: () => { p.freeplayCharacterControls = !p.freeplayCharacterControls; } },
       { name: 'Practice Mode', get: () => p.practice, set: () => { p.practice = !p.practice; } },
       { name: 'Hitsound', get: () => p.hitsoundVolume > 0, set: () => { p.hitsoundVolume = p.hitsoundVolume > 0 ? 0 : 0.5; } },
       { name: 'Time Bar: ' + p.timeBarType, get: () => true, set: () => { const o = ['Time Left', 'Time Elapsed', 'Song Name', 'Disabled'] as const; p.timeBarType = o[(o.indexOf(p.timeBarType) + 1) % 4]; } },
