@@ -136,6 +136,7 @@ export class PlayState implements State {
   private lastBeat = -9999;
   private lastSection = -1;
   private hitsoundBuf: AudioBuffer | null = null;
+  private freeplayHeyBuf: AudioBuffer | null = null;
   private missBufs: (AudioBuffer | null)[] = [];
   private introSounds: (AudioBuffer | null)[] = [];
   private pauseSel = 0;
@@ -149,6 +150,8 @@ export class PlayState implements State {
   private fadeTarget = 0;
   private endTimer = -1;
   private keyHeld = [false, false, false, false];
+  private freeplaySingTimer = 0;
+  private freeplaySingPending = false;
   private pendingChars = new Set<string>();
 
   scripts!: ScriptHost;
@@ -248,6 +251,7 @@ export class PlayState implements State {
 
     // sonidos
     this.hitsoundBuf = await assets.sound('hitsound');
+    this.freeplayHeyBuf = await assets.sound('LockChime');
     this.missBufs = await Promise.all([1, 2, 3].map(i => assets.sound('missnote' + i)));
     const pix = this.isPixelStage ? '-pixel' : '';
     this.introSounds = await Promise.all(['intro3', 'intro2', 'intro1', 'introGo'].map(n => assets.sound(n + pix).then(b => b ?? assets.sound(n))));
@@ -589,6 +593,7 @@ export class PlayState implements State {
     this.gf?.update(dt * rate, this.stepCrochet, rate);
     this.dad.update(dt * rate, this.stepCrochet, rate);
     this.boyfriend.update(dt * rate, this.stepCrochet, rate);
+    this.updateFreeplaySing(dt);
 
     // eventos
     while (this.eventNotes.length && this.eventNotes[0].strumTime <= this.cond.songPosition) {
@@ -952,8 +957,16 @@ export class PlayState implements State {
     };
     // estado de teclas sostenidas
     for (let i = 0; i < 4; i++) this.keyHeld[i] = inp.pressed(['left', 'down', 'up', 'right'][i]);
-    if (this.cpuControlled) { for (const q of inp.queue) void q; return; }
+    if (this.cpuControlled) {
+      if (this.prefs.freeplayCharacterControls) for (const q of inp.queue) {
+        if (!q.down) continue;
+        if (q.code === (this.prefs.freeplayHeyKey || 'Space')) this.playFreeplayHey();
+        else { const d = dirOf(q.code); if (d >= 0) this.playFreeplaySing(d); }
+      }
+      return;
+    }
     for (const q of inp.queue) {
+      if (q.down && q.code === (this.prefs.freeplayHeyKey || 'Space') && this.prefs.freeplayCharacterControls) this.playFreeplayHey();
       const d = dirOf(q.code);
       if (d < 0) continue;
       const pos = this.cond.songPosition - (nowPerf - q.time) * this.playbackRate;
@@ -964,6 +977,33 @@ export class PlayState implements State {
         this.scripts.call('onKeyReleasePre', [d]);
         this.scripts.call('onKeyRelease', [d]);
       }
+    }
+  }
+
+  private playFreeplaySing(key: number) {
+    const anim = SING_ANIMS[key];
+    if (!this.prefs.freeplayCharacterControls || !anim || !this.boyfriend.hasAnim(anim)) return;
+    this.boyfriend.playAnim(anim, true);
+    this.boyfriend.holdTimer = 0;
+    this.freeplaySingTimer = 0.35;
+    this.freeplaySingPending = true;
+  }
+
+  private playFreeplayHey() {
+    if (!this.prefs.freeplayCharacterControls || !this.boyfriend.hasAnim('hey')) return;
+    this.freeplaySingPending = false;
+    this.boyfriend.playAnim('hey', true);
+    this.boyfriend.specialAnim = true;
+    this.boyfriend.heyTimer = 0.6;
+    if (this.freeplayHeyBuf) this.e.audio.playSound(this.freeplayHeyBuf, 1);
+  }
+
+  private updateFreeplaySing(dt: number) {
+    if (!this.freeplaySingPending) return;
+    this.freeplaySingTimer -= dt;
+    if (this.freeplaySingTimer <= 0 && !this.keyHeld.some(Boolean)) {
+      this.freeplaySingPending = false;
+      if (this.boyfriend.animName.startsWith('sing') && !this.boyfriend.specialAnim) this.boyfriend.dance();
     }
   }
 
@@ -982,7 +1022,8 @@ export class PlayState implements State {
       if (possible.length > 1 && Math.abs(possible[1].strumTime - pos) < Math.abs(target.strumTime - pos) && possible[1].strumTime - target.strumTime < 5) target = possible[1];
       this.goodNoteHit(target, false, pos);
     } else {
-      if (!this.prefs.ghostTapping) this.noteMissPress(key);
+      if (this.prefs.freeplayCharacterControls) this.playFreeplaySing(key);
+      else if (!this.prefs.ghostTapping) this.noteMissPress(key);
       this.scripts.call('onGhostTap', [key]);
     }
     if (strum.animName !== 'confirm') { strum.playStrumAnim('pressed'); strum.resetAnim = 0; }
@@ -1018,6 +1059,7 @@ export class PlayState implements State {
     }
     const strum = this.playerStrums[n.noteData];
     const char = n.gfNote ? this.gf : this.boyfriend;
+    if (char === this.boyfriend) this.freeplaySingPending = false;
     if (!n.noAnimation && char) {
       char.playAnim(SING_ANIMS[n.noteData] + n.animSuffix, true);
       char.holdTimer = 0;

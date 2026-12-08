@@ -150,7 +150,10 @@ export class Assets {
     return null;
   }
   private audioPaths(base: string): (string | null)[] {
-    return ['ogg', 'mp3', 'wav'].map(e => this.resolve(`${base}.${e}`));
+    return ['ogg', 'mp3', 'wav'].map(e => {
+      const file = `${base}.${e}`;
+      return this.resolve(file) ?? this.vfs.realPath(`custom/${file}`) ?? null;
+    });
   }
   sound(key: string) { return this.decodeFirst(this.audioPaths(`sounds/${key}`)); }
   music(key: string) { return this.decodeFirst(this.audioPaths(`music/${key}`)); }
