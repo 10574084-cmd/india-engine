@@ -129,8 +129,13 @@ export class ScriptHost {
     };
     if (phase === 'stage') {
       const before = queue.length + hxQueue.length;
-      addFile(`stages/${ps.stageName}.lua`);
-      addFile(`stages/${ps.stageName}.hx`);
+      const sn = ps.stageName;
+      for (const n of new Set([sn, sn.toLowerCase(), sn.replace(/ /g, '-'), sn.replace(/ /g, '_')])) {
+        for (const d of ['stages', 'data/stages', `stages/${n}`, `data/stages/${n}`]) {
+          const b = d.endsWith('/' + n) ? `${d}/stage` : `${d}/${n}`;
+          addFile(`${b}.lua`); addFile(`${b}.hx`);
+        }
+      }
       if (queue.length + hxQueue.length > before) this.stageHandledByScript = true;
     } else {
     addDir('scripts');
@@ -652,7 +657,19 @@ export class ScriptHost {
     });
     def('setPropertyLuaSprite', (tag: string, v: string, val: any) => host.setProp(tag + '.' + v, val));
     def('getPropertyLuaSprite', (tag: string, v: string) => host.getProp(tag + '.' + v));
-    def('removeFromGroup', () => false);
+    const groupArr = (g: string): any => { const r = host.resolve(String(g)); if (!r) return null; const v = r.parent?.[r.key]; return v ?? null; };
+    def('addToGroup', (group: string, tag: string, index = -1) => {
+      const g = groupArr(group), o = ps.luaSprites.get(String(tag)) ?? ps.luaTexts.get(String(tag)); if (!g || !o) return false;
+      const arr = Array.isArray(g) ? g : g.members ?? g.items; if (!Array.isArray(arr)) return false;
+      if (arr.includes(o)) return true; ps.removeDrawable(o);
+      if (index >= 0 && index <= arr.length) arr.splice(index, 0, o); else arr.push(o); return true;
+    });
+    def('removeFromGroup', (group: string, index = -1, dontDestroy = false) => {
+      const g = groupArr(group); const arr = Array.isArray(g) ? g : g?.members ?? g?.items; if (!Array.isArray(arr)) return false;
+      const i = index < 0 ? arr.length - 1 : index; const o = arr[i]; if (!o) return false; arr.splice(i, 1);
+      if (!dontDestroy) { o.visible = false; o.alive = false; } return true;
+    });
+    def('updateScoreText', () => { ps.updateScoreText(); return true; });
 
     // ---------------------------------------------------------- sprites
     def('makeLuaSprite', (tag: string, image: string | null, x = 0, y = 0) => { host.makeSprite(tag, image, x, y, false); });

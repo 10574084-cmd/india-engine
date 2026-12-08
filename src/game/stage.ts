@@ -2,12 +2,15 @@ import { Assets } from '../engine/assets';
 import { Drawable, Sprite } from '../engine/display';
 import { parseColor } from '../lua/host';
 import type { PlayState } from './playstate';
+import { isVSlice, fromVSlice, fromCodenameXml, STAGE_ALIASES } from './stageformats';
 
 export interface StageFile {
   directory: string; defaultZoom: number; isPixelStage?: boolean; stageUI?: string;
   boyfriend: number[]; girlfriend: number[]; opponent: number[]; hide_girlfriend: boolean;
   camera_boyfriend: number[]; camera_opponent: number[]; camera_girlfriend: number[]; camera_speed?: number;
   objects?: any[]; preload?: any;
+  /** 'feet': las posiciones de personajes son de los pies (V-Slice / Codename) */
+  anchor?: 'feet';
 }
 
 export const defaultStage = (): StageFile => ({
@@ -18,13 +21,36 @@ export const defaultStage = (): StageFile => ({
 
 /** Busca el JSON del stage en mods, mods globales y assets (también data/stages y nombres con otra capitalización). */
 export async function loadStageFile(assets: Assets, name: string): Promise<StageFile | null> {
-  const n = String(name).replace(/\.json$/i, '');
-  const j = (await assets.json<Partial<StageFile>>(`stages/${n}.json`))
-    ?? (await assets.json<Partial<StageFile>>(`data/stages/${n}.json`))
-    ?? (await assets.json<Partial<StageFile>>(`stages/${n.toLowerCase()}.json`))
-    ?? (await assets.json<Partial<StageFile>>(`stages/${n.replace(/ /g, '-')}.json`));
-  if (!j) return null;
-  return { ...defaultStage(), ...j } as StageFile;
+  const n0 = String(name).replace(/\.(json|xml|lua|hx)$/i, '');
+  const names = [...new Set([n0, n0.toLowerCase(), n0.replace(/ /g, '-'), n0.replace(/ /g, '_'), n0.replace(/[ _]/g, '-').toLowerCase(), STAGE_ALIASES[n0.toLowerCase()] ?? ''])].filter(Boolean);
+  const dirs = ['stages', 'data/stages', 'data/stages/' + n0, 'stages/' + n0, 'assets/stages', 'data'];
+  for (const n of names) for (const d of dirs) {
+    const base = d.endsWith('/' + n0) || d === 'stages/' + n0 ? `${d}/stage` : `${d}/${n}`;
+    const j = await assets.json<any>(`${base}.json`).catch(() => null);
+    if (j && typeof j === 'object') {
+      const part = isVSlice(j) ? fromVSlice(j) : normalizePsych(j);
+      return { ...defaultStage(), ...part } as StageFile;
+    }
+    const x = await assets.text(`${base}.xml`).catch(() => null);
+    if (x) { const part = fromCodenameXml(x, n); if (part) return { ...defaultStage(), ...part } as StageFile; }
+  }
+  return null;
+}
+
+/** Psych antiguo/variantes: nombres alternativos de campos. */
+function normalizePsych(j: any): Partial<StageFile> {
+  const o = { ...j };
+  if (o.defaultZoom === undefined && o.cameraZoom !== undefined) o.defaultZoom = o.cameraZoom;
+  if (o.defaultZoom === undefined && o.zoom !== undefined) o.defaultZoom = o.zoom;
+  if (!o.boyfriend && o.bf) o.boyfriend = o.bf;
+  if (!o.opponent && o.dad) o.opponent = o.dad;
+  if (!o.girlfriend && o.gf) o.girlfriend = o.gf;
+  if (!o.camera_boyfriend && o.cameraBF) o.camera_boyfriend = o.cameraBF;
+  if (!o.camera_opponent && o.cameraDad) o.camera_opponent = o.cameraDad;
+  if (!o.camera_girlfriend && o.cameraGF) o.camera_girlfriend = o.cameraGF;
+  if (!o.objects && Array.isArray(o.props)) o.objects = o.props;
+  if (typeof o.isPixelStage === 'string') o.isPixelStage = o.isPixelStage === 'true';
+  return o;
 }
 
 /**

@@ -12,6 +12,7 @@ import {
   loadNoteAtlas, loadEndsAtlas, setupNoteAnims, setupStrumAnims,
 } from './note';
 import { Bar, HealthIcon, loadIconAtlas } from './hud';
+import { STAGE_ALIASES } from './stageformats';
 import { StageFile, StageLayout, defaultStage, loadStageFile, buildNativeStage, applyStageLayout } from './stage';
 import { ScriptHost } from '../lua/host';
 import { StageImpl, createStageImpl } from './stages';
@@ -210,6 +211,10 @@ export class PlayState implements State {
 
     // stage
     this.stageName = this.opts.stage || stageForSong(song);
+    { // nombres de stage de otros motores -> stage vanilla equivalente (solo si el mod no trae el suyo)
+      const n = this.stageName, al = STAGE_ALIASES[n.toLowerCase()];
+      if (al && al !== n && !['json', 'xml', 'lua', 'hx'].some(e => assets.exists(`stages/${n}.${e}`) || assets.exists(`data/stages/${n}.${e}`))) this.stageName = al;
+    }
     this.stage = (await loadStageFile(assets, this.stageName)) ?? defaultStage();
     assets.currentLevel = this.stage.directory ? this.stage.directory.toLowerCase() : null;
     this.isPixelStage = !!this.stage.isPixelStage || this.stage.stageUI === 'pixel';
@@ -341,6 +346,7 @@ export class PlayState implements State {
   private pendingVocalFile(_char: string): string { return ''; }
 
   private startCharPos(c: Character, gf = false) {
+    if (this.stage.anchor === 'feet') { c.x -= c.width / 2; c.y -= c.height; }
     c.x += c.positionArray[0]; c.y += c.positionArray[1];
     if (gf) c.danceEveryNumBeats = c.danceEveryNumBeats; // sin cambios; reservado
   }

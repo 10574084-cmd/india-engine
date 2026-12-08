@@ -1,3 +1,4 @@
+import { buildExtraClasses, constructExtra } from './classes2';
 import { Interp, Env, HxHooks, HxMap, HxError, parseHx, makeIter, str, HxReg } from './interp';
 import { Atlas, Camera, Drawable, Sprite, TextObj, W, H } from '../engine/display';
 import { ease } from '../engine/tween';
@@ -44,6 +45,7 @@ export class HxRuntime implements HxHooks {
   constructor(public host: ScriptHost, public file: string) {
     this.interp = new Interp(this, file);
     this.classes = this.buildClasses();
+    for (const [k, v] of Object.entries(buildExtraClasses(this))) if (!(k in this.classes)) this.classes[k] = v;
   }
   get ps(): PlayState { return this.host.ps; }
   get e() { return this.host.ps.e; }
@@ -213,7 +215,7 @@ export class HxRuntime implements HxHooks {
       case 'FlxPoint': return { found: true, value: { x: Number(args[0] ?? 0), y: Number(args[1] ?? 0) } };
       case 'StringBuf': { let s = ''; return { found: true, value: { add: (x: any) => { s += str(x); }, toString: () => s, get length() { return s.length; } } }; }
     }
-    return { found: false };
+    return constructExtra(this, c, args);
   }
 
   // ----------------------------------------------------------- capas
