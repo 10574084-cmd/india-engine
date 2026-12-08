@@ -181,15 +181,12 @@ export class MenuState implements State {
         if (row?.id === 'hey') {
           prefs.freeplayHeyKey = code;
         } else if (row) {
-          const uiKey = 'ui' + row.id[0].toUpperCase() + row.id.slice(1);
+          // solo se cambian las teclas de juego (left/down/up/right); las del menú (uiLeft…) no se tocan
           for (const id of ['up', 'down', 'left', 'right']) {
             if (id === row.id) continue;
-            const otherUi = 'ui' + id[0].toUpperCase() + id.slice(1);
             prefs.keys[id] = (prefs.keys[id] ?? []).filter(k => k !== code);
-            prefs.keys[otherUi] = (prefs.keys[otherUi] ?? []).filter(k => k !== code);
           }
           prefs.keys[row.id] = [code];
-          prefs.keys[uiKey] = [code];
         }
         this.e.savePrefs();
         this.controlCapture = null;

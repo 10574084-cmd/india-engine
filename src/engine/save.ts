@@ -35,7 +35,10 @@ const set = (k: string, v: any) => { try { localStorage.setItem(k, JSON.stringif
 export function loadPrefs(): Prefs {
   const d = defaultPrefs(), s = get(PK);
   if (!s) return d;
-  return { ...d, ...s, keys: { ...d.keys, ...(s.keys ?? {}) }, scripts: { ...(s.scripts ?? {}) } };
+  const keys = { ...d.keys, ...(s.keys ?? {}) };
+  // las teclas del menú (ui*) ya no se pueden cambiar: restaura las guardadas por el bug antiguo
+  for (const k of Object.keys(d.keys)) if (k.startsWith('ui')) keys[k] = d.keys[k];
+  return { ...d, ...s, keys, scripts: { ...(s.scripts ?? {}) } };
 }
 export const savePrefs = (p: Prefs) => set(PK, p);
 
