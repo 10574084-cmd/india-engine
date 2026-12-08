@@ -119,3 +119,7 @@ Un stage se busca por nombre (con variantes de mayúsculas, espacios/guiones) en
 - Nombres de stage de otros motores (`halloween`, `christmas`, `warzone`…) se asignan al stage vanilla equivalente si el mod no trae el suyo.
 
 En V-Slice y Codename las posiciones de los personajes son de los pies; el motor las convierte al tamaño del personaje (aproximado).
+
+## Clases HScript extra (auditoría contra Psych 1.0)
+
+Se comparó la API real de Psych (`psychlua/*.hx`, 223 funciones Lua y 47 callbacks): el motor ya cubría casi todo; faltaban `addToGroup`, `removeFromGroup` (ahora reales) y `updateScoreText`. En HScript se añadieron: `File`/`FileSystem` (lectura del VFS, escritura en localStorage), `FlxSave`, `Controls`, `FlxKey`, `FlxSort`, `FlxStringUtil`, `FlxVelocity`, `FlxArrayUtil`, `FlxDestroyUtil`, `FlxCollision`, `FlxGradient`, `FlxRect`/`Rectangle`, `haxe.Timer`, `FlxTimer` estático (`wait`), `Highscore`, `Difficulty`, `Rating`, `Mods`, `Achievements`, `Countdown`, `CustomSubstate`, `MusicBeatState`, `Main`, `Alphabet`, `Character`, `FlxTypeText`, `PsychCamera`, y emulaciones limitadas de `FlxBackdrop`/`FlxTrail`/`FlxBar`/`FlxVideoSprite`. Las ventanas (`Application`/`Window`) siguen sin soportarse a propósito.
