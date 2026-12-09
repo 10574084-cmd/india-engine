@@ -11,7 +11,13 @@ export interface StageFile {
   objects?: any[]; preload?: any;
   /** 'feet': las posiciones de personajes son de los pies (V-Slice / Codename) */
   anchor?: 'feet';
+  /** escenario vacío: sin fondo ni suelo */
+  void?: boolean;
 }
+
+/** Nombres de stages "vacíos" que usan los mods (void, empty, blank…). */
+export const VOID_STAGES = new Set(['void', 'empty', 'blank', 'none', 'null', 'nostage', 'no-stage', 'no_stage', 'nothing', 'black', 'vacio', 'vacío']);
+export const isVoidStageName = (n: string) => VOID_STAGES.has(String(n ?? '').trim().toLowerCase());
 
 export const defaultStage = (): StageFile => ({
   directory: '', defaultZoom: 0.9, isPixelStage: false, stageUI: 'normal',
@@ -34,6 +40,7 @@ export async function loadStageFile(assets: Assets, name: string): Promise<Stage
     const x = await assets.text(`${base}.xml`).catch(() => null);
     if (x) { const part = fromCodenameXml(x, n); if (part) return { ...defaultStage(), ...part } as StageFile; }
   }
+  if (isVoidStageName(n0)) return { ...defaultStage(), void: true } as StageFile;
   return null;
 }
 
@@ -60,6 +67,7 @@ function normalizePsych(j: any): Partial<StageFile> {
  */
 export async function buildNativeStage(ps: PlayState) {
   if (ps.scripts.stageHandledByScript) return;
+  if (ps.stage.void || (Array.isArray(ps.stage.objects) && ps.stage.objects.length === 0 && ps.stageName.toLowerCase() !== 'stage')) return;
   if (ps.stage.objects && ps.stage.objects.length) { await buildStageObjects(ps, ps.stage.objects); return; }
   const a = ps.e.assets;
   const add = async (key: string, x: number, y: number, sf: number, scale = 1, flip = false, blend = '') => {

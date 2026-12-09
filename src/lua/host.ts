@@ -947,6 +947,10 @@ export class ScriptHost {
     def('getVideoTime', (tag: string) => { const v = ps.luaSprites.get(tag); return v instanceof VideoSprite ? v.time : 0; });
     def('getVideoDuration', (tag: string) => { const v = ps.luaSprites.get(tag); return v instanceof VideoSprite ? v.duration : 0; });
     def('loadSong', () => false);
+    // cambiar de escenario en plena canción (scripts tipo "Change Stage"); "void" = vacío
+    for (const n of ['changeStage', 'loadStage', 'setStage', 'changeStageJson', 'changeStageJSON', 'switchStage']) def(n, (name: string) => { void ps.changeStage(String(name)); return true; });
+    def('getCurrentStage', () => ps.stageName);
+    def('clearStage', () => { void ps.changeStage('void'); return true; });
 
     // ---------------------------------------------------------- teclado y ratón
     const keyMap: Record<string, string> = { left: 'left', down: 'down', up: 'up', right: 'right', accept: 'accept', back: 'back', pause: 'pause', reset: 'reset' };

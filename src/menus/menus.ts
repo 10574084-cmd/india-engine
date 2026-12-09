@@ -2,6 +2,7 @@ import { BUILTIN_SCRIPTS } from '../builtin/scripts';
 import { Engine, State, ENGINE_NAME, ENGINE_VERSION } from '../engine/engine';
 import { W, H } from '../engine/display';
 import { getScore } from '../engine/save';
+import { ChartEditor } from './charteditor';
 import { PlayState } from '../game/playstate';
 import { PORTED_MODS, PortedMod } from '../builtin/portedMods';
 import { clearCharCache } from '../game/character';
@@ -134,6 +135,8 @@ export class MenuState implements State {
       { name: 'Botplay', get: () => p.botplay, set: () => { p.botplay = !p.botplay; } },
       { name: 'Freeplay Character Controls', toggle: true, desc: 'Flechas/WASD hacen cantar a BF sin notas; SPACE reproduce Hey! si existe.',
         get: () => p.freeplayCharacterControls, set: () => { p.freeplayCharacterControls = !p.freeplayCharacterControls; } },
+      { name: 'Chart Editor', toggle: true, desc: 'Pulsa 7 en Freeplay o durante una canción para abrir el chart editor.',
+        get: () => !!p.chartEditor, set: () => { p.chartEditor = !p.chartEditor; } },
       { name: 'Controls', desc: 'Cambia las teclas de las cuatro direcciones y la animación Hey.', get: () => true, set: () => { this.screen = 'controls'; this.controlsSel = 0; this.controlCapture = null; } },
       { name: 'Practice Mode', get: () => p.practice, set: () => { p.practice = !p.practice; } },
       { name: 'Hitsound', get: () => p.hitsoundVolume > 0, set: () => { p.hitsoundVolume = p.hitsoundVolume > 0 ? 0 : 0.5; } },
@@ -171,6 +174,7 @@ export class MenuState implements State {
       if (left) this.diffIdx = (this.diffIdx + s.diffs.length - 1) % s.diffs.length;
       if (right) this.diffIdx = (this.diffIdx + 1) % s.diffs.length;
       if (ok) void this.play(s);
+      if (code === 'Digit7' || code === 'Numpad7') { if (this.e.prefs.chartEditor) this.openEditor(s); else this.e.toast('Activa "Chart Editor" en Options para usarlo', '#ffcc66', 4); }
       return;
     }
     if (this.screen === 'controls') {
@@ -236,12 +240,18 @@ export class MenuState implements State {
     if (a.ok) this.activateMod(this.modSel);
   }
 
+  openEditor(s: SongEntry) {
+    const diff = s.diffs[this.diffIdx % s.diffs.length];
+    openChartEditor(this.e, s.song, diff, s.mod);
+  }
+
   async play(s: SongEntry) {
     const diff = s.diffs[this.diffIdx % s.diffs.length];
     const e = this.e;
     const start = (retry = false) => {
       void e.switchState(() => new PlayState(e, {
         song: s.song, diffName: diff, diffSuffix: diffSuffix(diff), mod: s.mod, seenCutscene: retry,
+        onChartEditor: () => openChartEditor(e, s.song, diff, s.mod),
         onExit: () => { void e.switchState(() => new MenuState(e, 'freeplay')); },
         onRestart: () => start(true),
       })).catch(err => { console.error(err); e.toast('No se pudo iniciar: ' + err.message, '#ff7777', 8); e.switchState(new MenuState(e, 'freeplay')); });
@@ -399,9 +409,19 @@ export function startSong(e: Engine, song: string, diffName = 'Hard', mod = '', 
   const start = (retry = false) => {
     void e.switchState(() => new PlayState(e, {
       song, diffName, diffSuffix: diffSuffix(diffName), mod, stage: stage || undefined, seenCutscene: retry,
+      onChartEditor: () => openChartEditor(e, song, diffName, mod),
       onExit: () => { void e.switchState(() => new MenuState(e, 'freeplay')); },
       onRestart: () => start(true),
     }));
   };
   start();
+}
+
+/** Abre el chart editor de una canción; Esc vuelve a Freeplay y Enter la prueba con el chart editado (descárgalo con Ctrl+S). */
+export function openChartEditor(e: Engine, song: string, diffName: string, mod: string) {
+  void e.switchState(() => new ChartEditor(e, {
+    song, diffName, diffSuffix: diffSuffix(diffName), mod,
+    onExit: () => { void e.switchState(() => new MenuState(e, 'freeplay')); },
+    onPlay: () => startSong(e, song, diffName, mod),
+  })).catch(err => { console.error(err); e.toast('No se pudo abrir el chart editor: ' + err.message, '#ff7777', 8); void e.switchState(() => new MenuState(e, 'freeplay')); });
 }

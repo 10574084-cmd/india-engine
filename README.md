@@ -123,3 +123,8 @@ En V-Slice y Codename las posiciones de los personajes son de los pies; el motor
 ## Clases HScript extra (auditoría contra Psych 1.0)
 
 Se comparó la API real de Psych (`psychlua/*.hx`, 223 funciones Lua y 47 callbacks): el motor ya cubría casi todo; faltaban `addToGroup`, `removeFromGroup` (ahora reales) y `updateScoreText`. En HScript se añadieron: `File`/`FileSystem` (lectura del VFS, escritura en localStorage), `FlxSave`, `Controls`, `FlxKey`, `FlxSort`, `FlxStringUtil`, `FlxVelocity`, `FlxArrayUtil`, `FlxDestroyUtil`, `FlxCollision`, `FlxGradient`, `FlxRect`/`Rectangle`, `haxe.Timer`, `FlxTimer` estático (`wait`), `Highscore`, `Difficulty`, `Rating`, `Mods`, `Achievements`, `Countdown`, `CustomSubstate`, `MusicBeatState`, `Main`, `Alphabet`, `Character`, `FlxTypeText`, `PsychCamera`, y emulaciones limitadas de `FlxBackdrop`/`FlxTrail`/`FlxBar`/`FlxVideoSprite`. Las ventanas (`Application`/`Window`) siguen sin soportarse a propósito.
+
+## Stages vacíos, cambio de stage y chart editor
+- Stages `void`/`empty`/`blank`/`none`/`nostage` (o un JSON con `"objects": []`) se cargan sin fondo ni suelo.
+- Scripts: Lua `changeStage('nombre')` (alias `loadStage`, `setStage`, `changeStageJson`, `clearStage()` = void, `getCurrentStage()`); HScript `game.changeStage('nombre')`. Quita el stage anterior, carga el nuevo (JSON/XML/Lua/HScript/void), recoloca a los personajes y llama `onStageChanged(nombre)`.
+- Options → **Chart Editor**: al activarlo, pulsa `7` en Freeplay o durante la canción. Clic izq. pone/quita notas, clic der. alarga sustains, `M` mustHit, `Ctrl+S` descarga el JSON, `Enter` prueba la canción, `Esc` sale.

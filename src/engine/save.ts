@@ -11,6 +11,8 @@ export interface Prefs {
   sserafimBf: boolean;
   freeplayCharacterControls: boolean;
   freeplayHeyKey: string;
+  /** permite abrir el chart editor con 7 (Freeplay y durante la canción) */
+  chartEditor: boolean;
   keys: Record<string, string[]>;
 }
 
@@ -20,7 +22,7 @@ export const defaultPrefs = (): Prefs => ({
   hideHud: false, timeBarType: 'Time Left', camZooms: true, scoreZoom: true, healthBarAlpha: 1,
   antialiasing: true, lowQuality: false, hitsoundVolume: 0, volume: 1, flashing: true, comboStacking: true, botplay: false,
   scrollSpeed: 0, practice: false, healthGain: 1, healthLoss: 1, scripts: {}, sserafimBf: false,
-  freeplayCharacterControls: false, freeplayHeyKey: 'Space',
+  freeplayCharacterControls: false, freeplayHeyKey: 'Space', chartEditor: false,
   keys: {
     left: ['KeyA', 'ArrowLeft'], down: ['KeyS', 'ArrowDown'], up: ['KeyW', 'ArrowUp'], right: ['KeyD', 'ArrowRight'],
     accept: ['Enter', 'Space'], back: ['Escape', 'Backspace'], pause: ['Enter', 'Escape'], reset: ['KeyR'],
