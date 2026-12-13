@@ -31,6 +31,27 @@ export function chartStats(s: SwagSong) {
   return { player, opponent, notesOver8: high, sustains, sections: s.notes.length };
 }
 
+/**
+ * Algunos charts ponen TODAS las notas en el lado del jugador: en las secciones donde la cámara enfoca al oponente
+ * (mustHitSection = false) las notas están en las columnas 4-7, que Psych interpreta como del jugador.
+ * Si el chart casi no tiene notas de oponente, esas secciones se leen como del oponente (se intercambian las mitades).
+ * Devuelve cuántas notas se movieron al oponente (0 = el chart no se tocó).
+ */
+export function fixMirroredSections(s: SwagSong): number {
+  const st = chartStats(s), total = st.player + st.opponent;
+  if (total < 60 || st.opponent / total >= 0.2) return 0;
+  let inFalse = 0, hi = 0, moved = 0;
+  for (const sec of s.notes) if (!sec.mustHitSection) for (const n of sec.sectionNotes) if (n[1] >= 0 && n[1] <= 7) { inFalse++; if (n[1] > 3) hi++; }
+  // las secciones del oponente deben tener casi todas sus notas en las columnas 4-7 (el lado "jugador")
+  if (inFalse < total * 0.25 || hi < inFalse * 0.8) return 0;
+  for (const sec of s.notes) if (!sec.mustHitSection) for (const n of sec.sectionNotes) {
+    if (n[1] < 0 || n[1] > 7) continue;
+    if (n[1] > 3) moved++;
+    n[1] = n[1] ^ 4;
+  }
+  return moved;
+}
+
 /** Carga data/<cancion>/<cancion>[-dif].json con las mismas reglas que Song.hx (incluye charts viejos). */
 export async function loadChart(assets: Assets, songFolder: string, difficultySuffix: string, fileName?: string): Promise<SwagSong | null> {
   const folder = formatSongPath(songFolder);

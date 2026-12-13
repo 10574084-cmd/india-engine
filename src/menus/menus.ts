@@ -164,6 +164,8 @@ export class MenuState implements State {
       { name: 'Botplay', get: () => p.botplay, set: () => { p.botplay = !p.botplay; } },
       { name: 'Freeplay Character Controls', toggle: true, desc: 'Flechas/WASD hacen cantar a BF sin notas; SPACE reproduce Hey! si existe.',
         get: () => p.freeplayCharacterControls, set: () => { p.freeplayCharacterControls = !p.freeplayCharacterControls; } },
+      { name: 'Fix Mirrored Charts', toggle: true, desc: 'Si un chart pone casi todas las notas en tu lado, las secciones del oponente pasan a ser del oponente.',
+        get: () => p.fixMirroredCharts !== false, set: () => { p.fixMirroredCharts = p.fixMirroredCharts === false; } },
       { name: 'Chart Editor', toggle: true, desc: 'Pulsa 7 en Freeplay o durante una canción para abrir el chart editor.',
         get: () => !!p.chartEditor, set: () => { p.chartEditor = !p.chartEditor; } },
       { name: 'Controls', desc: 'Cambia las teclas de las cuatro direcciones y la animación Hey.', get: () => true, set: () => { this.screen = 'controls'; this.controlsSel = 0; this.controlCapture = null; } },
