@@ -27,6 +27,8 @@ export class VFS {
   mods = new Set<string>();
   /** mods con "runsGlobally": true en su pack.json */
   globalMods = new Set<string>();
+  /** mods desactivados por el jugador (no aparecen en Freeplay ni cargan scripts/assets globales) */
+  disabled = new Set<string>();
   hasBase = false;
 
   add(path: string, read: Reader) {

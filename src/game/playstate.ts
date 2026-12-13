@@ -771,6 +771,7 @@ export class PlayState implements State {
         else { const o = { v: this.songSpeed }; this.tweens.tween(o, { v: target }, dur / this.playbackRate, { ease: 'linear', onUpdate: () => { this.songSpeed = o.v; } }); }
         break;
       }
+      case 'Change Stage JSON': { void this.changeStage((v1 ?? '').trim()); break; }
       case 'Change Character': {
         const t = (v1 ?? '').toLowerCase().trim();
         const which = t === 'gf' || t === 'girlfriend' || t === '2' ? 2 : (t === 'dad' || t === 'opponent' || t === '1') ? 1 : 0;

@@ -42,6 +42,7 @@ export async function discoverSongs(e: Engine): Promise<SongEntry[]> {
   };
   await scan('assets/shared/weeks', '');
   for (const m of [...v.mods].sort()) {
+    if (v.disabled.has(m)) continue;
     await scan(`mods/${m}/weeks`, m);
     // mods sin weeks: canciones sueltas con chart en data/<cancion>/
     if (!out.some(s => s.mod === m)) {
@@ -92,10 +93,20 @@ export class MenuState implements State {
     const q = this.query.trim().toLowerCase();
     return q ? all.filter(({ mod: m }) => (m.name + ' ' + m.desc + ' ' + m.tags.join(' ') + ' ' + m.author).toLowerCase().includes(q)) : all;
   }
-  private modActive(m: PortedMod) { return m.kind === 'skin' ? this.e.prefs.sserafimBf : false; }
+  private modActive(m: PortedMod) { return m.kind === 'skin' ? this.e.prefs.sserafimBf : !this.e.vfs.disabled.has(m.id); }
+  /** activa/desactiva el mod seleccionado (interruptor) */
+  private toggleMod(i: number) {
+    const e = this.modList[i]; if (!e) return;
+    if (!e.installed) { this.e.toast(`"${e.mod.name}" no está instalado en esta copia`, '#ffcc66', 4); return; }
+    if (e.mod.kind === 'skin') { this.activateMod(i); return; }
+    const on = this.e.vfs.disabled.has(e.mod.id);
+    this.e.setModEnabled(e.mod.id, on); this.reload();
+    this.e.toast(`${e.mod.name}: ${on ? 'ACTIVADO' : 'DESACTIVADO'}`, on ? '#7fff7f' : '#ff8f8f', 2.5);
+  }
   private activateMod(i: number) {
     const e = this.modList[i]; if (!e) return;
     if (!e.installed) { this.e.toast(`"${e.mod.name}" no está instalado en esta copia`, '#ffcc66', 4); return; }
+    if (e.mod.kind !== 'skin' && this.e.vfs.disabled.has(e.mod.id)) { this.e.toast(`"${e.mod.name}" está desactivado: pulsa ESPACIO para activarlo`, '#ffcc66', 4); return; }
     if (e.mod.kind === 'skin') {
       const p = this.e.prefs; p.sserafimBf = !p.sserafimBf; this.e.assets.skinSserafim = p.sserafimBf;
       this.e.assets.clearVisualCaches(); clearCharCache(); this.e.savePrefs(); return;
@@ -237,6 +248,7 @@ export class MenuState implements State {
     if (!n) return;
     if (a.up) this.modSel = (this.modSel + n - 1) % n;
     if (a.down) this.modSel = (this.modSel + 1) % n;
+    if (code === 'Space' || code === 'KeyE') { ev?.preventDefault(); this.toggleMod(this.modSel); return; }
     if (a.ok) this.activateMod(this.modSel);
   }
 
@@ -273,7 +285,7 @@ export class MenuState implements State {
     this.searchFocus = false;
     const first = Math.max(0, Math.min(Math.max(0, this.modList.length - 5), this.modSel - 2));
     const k = Math.floor((my - 180) / 96);
-    if (mx > 240 && mx < 1040 && k >= 0 && k < 5 && first + k < this.modList.length) { this.modSel = first + k; this.activateMod(this.modSel); }
+    if (mx > 240 && mx < 1040 && k >= 0 && k < 5 && first + k < this.modList.length) { this.modSel = first + k; if (mx > 900) this.toggleMod(this.modSel); else this.activateMod(this.modSel); }
   }
 
   private text(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, align: CanvasTextAlign = 'left', alpha = 1, color = '#fff') {
@@ -340,14 +352,21 @@ export class MenuState implements State {
         if (sel) { ctx.save(); ctx.strokeStyle = '#7fe3ff'; ctx.lineWidth = 3; ctx.strokeRect(240, y, 800, 86); ctx.restore(); }
         const al = sel ? 1 : 0.65;
         this.text(ctx, m.name, 262, y + 24, 32, 'left', al);
-        const st = !installed ? 'NO INSTALADO' : m.kind === 'skin' ? (this.modActive(m) ? 'ACTIVA' : 'INACTIVA') : 'INSTALADO';
-        this.text(ctx, st, 1020, y + 24, 20, 'right', al, !installed ? '#ff8f8f' : m.kind === 'skin' && !this.modActive(m) ? '#ccc' : '#7fff7f');
+        const on = this.modActive(m);
+        if (!installed) this.text(ctx, 'NO INSTALADO', 1020, y + 24, 20, 'right', al, '#ff8f8f');
+        else {
+          // interruptor ON/OFF
+          ctx.save(); ctx.globalAlpha = al; ctx.fillStyle = on ? '#2e8b3d' : '#555'; ctx.fillRect(930, y + 12, 86, 26);
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(930, y + 12, 86, 26);
+          ctx.fillStyle = '#fff'; ctx.fillRect(on ? 984 : 934, y + 15, 28, 20); ctx.restore();
+          this.text(ctx, on ? 'ACTIVADO' : 'DESACTIVADO', 920, y + 25, 18, 'right', al, on ? '#7fff7f' : '#ff8f8f');
+        }
         this.text(ctx, (m.kind === 'skin' ? 'Skin' : 'Mod') + ' · ' + m.author, 262, y + 52, 16, 'left', al * 0.8, '#ccc');
         this.text(ctx, m.desc.length > 88 ? m.desc.slice(0, 86) + '…' : m.desc, 262, y + 72, 15, 'left', al * 0.8);
       });
       if (first > 0) this.text(ctx, '▲', W / 2, 170, 18, 'center', 0.6);
       if (first + VIS < list.length) this.text(ctx, '▼', W / 2, 180 + VIS * 96, 18, 'center', 0.6);
-      this.text(ctx, '/ buscar   ↑↓ elegir   ENTER: abrir / activar   ESC: volver', W / 2, H - 24, 18, 'center', 0.7);
+      this.text(ctx, '/ buscar   ↑↓ elegir   ENTER: abrir   ESPACIO o clic al interruptor: activar/desactivar   ESC: volver', W / 2, H - 24, 18, 'center', 0.7);
       return;
     }
     if (this.screen === 'options') {

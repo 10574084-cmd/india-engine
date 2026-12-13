@@ -144,7 +144,8 @@ export class ScriptHost {
       if (!n) continue; addFile(`characters/${n}.lua`); addFile(`characters/${n}.hx`);
     }
     const evs = new Set(ps.eventNotes.map(x => x.event));
-    for (const ev of evs) { addFile(`custom_events/${ev}.lua`); addFile(`custom_events/${ev}.hx`); }
+    // "Change Stage JSON" (custom_events/*.hx de los mods) está implementado de forma nativa en el motor
+    for (const ev of evs) { if (/^change stage json$/i.test(ev)) continue; addFile(`custom_events/${ev}.lua`); addFile(`custom_events/${ev}.hx`); }
     const types = new Set<string>();
     ps.song.notes.forEach(s => s.sectionNotes.forEach(n => { if (typeof n[3] === 'string' && n[3]) types.add(n[3]); }));
     for (const t of types) { addFile(`custom_notetypes/${t}.lua`); addFile(`custom_notetypes/${t}.hx`); }
@@ -1067,6 +1068,16 @@ export class ScriptHost {
       return toLua(r);
     });
     try { script.lua.doStringSync(`for _, n in ipairs({'callMethodFromClass', 'runHaxeFunction', 'runHaxeCode'}) do local f = _G[n]; _G[n] = function(...) local r = f(...); if r == '__LUATABLE__' then local t = __LT; __LT = nil; return t end; return r end end`); } catch { /* sin motor */ }
+    // Funciones de ventana/sistema (alertas, título, os.exit) que usan algunos mods: se ignoran sin romper el script
+    def('__winAlert', (title: string, msg: string) => { ps.e.toast(`${title ?? ''}: ${msg ?? ''}`, '#ffffff', 4); });
+    try {
+      script.lua.doStringSync(`
+        local noop = function() end
+        local win = setmetatable({ alert = function(a, b, c) if type(a) == 'table' then __winAlert(b, c) else __winAlert(a, b) end end }, { __index = function() return noop end, __newindex = function() end })
+        Application = { current = { window = win, onUpdate = {}, meta = {} } }
+        if os then os.exit = noop; os.execute = noop end
+      `);
+    } catch { /* sin motor */ }
     def('instanceArg', (tag: string) => ({ __instance: String(tag) }));
     def('createInstance', (tag: string, cls: string, args?: any) => {
       const c = String(cls).split('.').pop(); const a = argList(args);
