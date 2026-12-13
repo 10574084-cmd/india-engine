@@ -9,8 +9,12 @@ export interface Prefs {
   scrollSpeed: number; practice: boolean; healthGain: number; healthLoss: number;
   scripts: Record<string, boolean>;
   sserafimBf: boolean;
+  /** mods del menú "Mods" que el jugador desactivó */
+  disabledMods: string[];
   freeplayCharacterControls: boolean;
   freeplayHeyKey: string;
+  /** permite abrir el chart editor con 7 (Freeplay y durante la canción) */
+  chartEditor: boolean;
   keys: Record<string, string[]>;
 }
 
@@ -19,8 +23,8 @@ export const defaultPrefs = (): Prefs => ({
   noteOffset: 0, ratingOffset: 0, sickWindow: 45, goodWindow: 90, badWindow: 135,
   hideHud: false, timeBarType: 'Time Left', camZooms: true, scoreZoom: true, healthBarAlpha: 1,
   antialiasing: true, lowQuality: false, hitsoundVolume: 0, volume: 1, flashing: true, comboStacking: true, botplay: false,
-  scrollSpeed: 0, practice: false, healthGain: 1, healthLoss: 1, scripts: {}, sserafimBf: false,
-  freeplayCharacterControls: false, freeplayHeyKey: 'Space',
+  scrollSpeed: 0, practice: false, healthGain: 1, healthLoss: 1, scripts: {}, sserafimBf: false, disabledMods: [],
+  freeplayCharacterControls: false, freeplayHeyKey: 'Space', chartEditor: false,
   keys: {
     left: ['KeyA', 'ArrowLeft'], down: ['KeyS', 'ArrowDown'], up: ['KeyW', 'ArrowUp'], right: ['KeyD', 'ArrowRight'],
     accept: ['Enter', 'Space'], back: ['Escape', 'Backspace'], pause: ['Enter', 'Escape'], reset: ['KeyR'],
@@ -35,7 +39,10 @@ const set = (k: string, v: any) => { try { localStorage.setItem(k, JSON.stringif
 export function loadPrefs(): Prefs {
   const d = defaultPrefs(), s = get(PK);
   if (!s) return d;
-  return { ...d, ...s, keys: { ...d.keys, ...(s.keys ?? {}) }, scripts: { ...(s.scripts ?? {}) } };
+  const keys = { ...d.keys, ...(s.keys ?? {}) };
+  // las teclas del menú (ui*) ya no se pueden cambiar: restaura las guardadas por el bug antiguo
+  for (const k of Object.keys(d.keys)) if (k.startsWith('ui')) keys[k] = d.keys[k];
+  return { ...d, ...s, keys, scripts: { ...(s.scripts ?? {}) } };
 }
 export const savePrefs = (p: Prefs) => set(PK, p);
 

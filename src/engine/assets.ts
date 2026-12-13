@@ -29,7 +29,7 @@ export class Assets {
     if (!ignoreMods) {
       if (this.currentMod) out.push(`mods/${this.currentMod}/${file}`);
       out.push(`mods/${file}`);
-      for (const g of this.vfs.globalMods) if (g !== this.currentMod) out.push(`mods/${g}/${file}`);
+      for (const g of this.vfs.globalMods) if (g !== this.currentMod && !this.vfs.disabled.has(g)) out.push(`mods/${g}/${file}`);
     }
     if (this.skinSserafim && SSERAFIM_RE.test(file)) out.push(`skins/sserafim/${file}`);
     if (this.currentLevel && this.currentLevel !== 'shared') out.push(`assets/week_assets/${this.currentLevel}/${file}`);

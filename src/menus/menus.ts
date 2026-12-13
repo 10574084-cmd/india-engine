@@ -2,6 +2,7 @@ import { BUILTIN_SCRIPTS } from '../builtin/scripts';
 import { Engine, State, ENGINE_NAME, ENGINE_VERSION } from '../engine/engine';
 import { W, H } from '../engine/display';
 import { getScore } from '../engine/save';
+import { ChartEditor } from './charteditor';
 import { PlayState } from '../game/playstate';
 import { PORTED_MODS, PortedMod } from '../builtin/portedMods';
 import { clearCharCache } from '../game/character';
@@ -41,6 +42,7 @@ export async function discoverSongs(e: Engine): Promise<SongEntry[]> {
   };
   await scan('assets/shared/weeks', '');
   for (const m of [...v.mods].sort()) {
+    if (v.disabled.has(m)) continue;
     await scan(`mods/${m}/weeks`, m);
     // mods sin weeks: canciones sueltas con chart en data/<cancion>/
     if (!out.some(s => s.mod === m)) {
@@ -91,10 +93,20 @@ export class MenuState implements State {
     const q = this.query.trim().toLowerCase();
     return q ? all.filter(({ mod: m }) => (m.name + ' ' + m.desc + ' ' + m.tags.join(' ') + ' ' + m.author).toLowerCase().includes(q)) : all;
   }
-  private modActive(m: PortedMod) { return m.kind === 'skin' ? this.e.prefs.sserafimBf : false; }
+  private modActive(m: PortedMod) { return m.kind === 'skin' ? this.e.prefs.sserafimBf : !this.e.vfs.disabled.has(m.id); }
+  /** activa/desactiva el mod seleccionado (interruptor) */
+  private toggleMod(i: number) {
+    const e = this.modList[i]; if (!e) return;
+    if (!e.installed) { this.e.toast(`"${e.mod.name}" no está instalado en esta copia`, '#ffcc66', 4); return; }
+    if (e.mod.kind === 'skin') { this.activateMod(i); return; }
+    const on = this.e.vfs.disabled.has(e.mod.id);
+    this.e.setModEnabled(e.mod.id, on); this.reload();
+    this.e.toast(`${e.mod.name}: ${on ? 'ACTIVADO' : 'DESACTIVADO'}`, on ? '#7fff7f' : '#ff8f8f', 2.5);
+  }
   private activateMod(i: number) {
     const e = this.modList[i]; if (!e) return;
     if (!e.installed) { this.e.toast(`"${e.mod.name}" no está instalado en esta copia`, '#ffcc66', 4); return; }
+    if (e.mod.kind !== 'skin' && this.e.vfs.disabled.has(e.mod.id)) { this.e.toast(`"${e.mod.name}" está desactivado: pulsa ESPACIO para activarlo`, '#ffcc66', 4); return; }
     if (e.mod.kind === 'skin') {
       const p = this.e.prefs; p.sserafimBf = !p.sserafimBf; this.e.assets.skinSserafim = p.sserafimBf;
       this.e.assets.clearVisualCaches(); clearCharCache(); this.e.savePrefs(); return;
@@ -134,6 +146,8 @@ export class MenuState implements State {
       { name: 'Botplay', get: () => p.botplay, set: () => { p.botplay = !p.botplay; } },
       { name: 'Freeplay Character Controls', toggle: true, desc: 'Flechas/WASD hacen cantar a BF sin notas; SPACE reproduce Hey! si existe.',
         get: () => p.freeplayCharacterControls, set: () => { p.freeplayCharacterControls = !p.freeplayCharacterControls; } },
+      { name: 'Chart Editor', toggle: true, desc: 'Pulsa 7 en Freeplay o durante una canción para abrir el chart editor.',
+        get: () => !!p.chartEditor, set: () => { p.chartEditor = !p.chartEditor; } },
       { name: 'Controls', desc: 'Cambia las teclas de las cuatro direcciones y la animación Hey.', get: () => true, set: () => { this.screen = 'controls'; this.controlsSel = 0; this.controlCapture = null; } },
       { name: 'Practice Mode', get: () => p.practice, set: () => { p.practice = !p.practice; } },
       { name: 'Hitsound', get: () => p.hitsoundVolume > 0, set: () => { p.hitsoundVolume = p.hitsoundVolume > 0 ? 0 : 0.5; } },
@@ -171,6 +185,7 @@ export class MenuState implements State {
       if (left) this.diffIdx = (this.diffIdx + s.diffs.length - 1) % s.diffs.length;
       if (right) this.diffIdx = (this.diffIdx + 1) % s.diffs.length;
       if (ok) void this.play(s);
+      if (code === 'Digit7' || code === 'Numpad7') { if (this.e.prefs.chartEditor) this.openEditor(s); else this.e.toast('Activa "Chart Editor" en Options para usarlo', '#ffcc66', 4); }
       return;
     }
     if (this.screen === 'controls') {
@@ -181,15 +196,12 @@ export class MenuState implements State {
         if (row?.id === 'hey') {
           prefs.freeplayHeyKey = code;
         } else if (row) {
-          const uiKey = 'ui' + row.id[0].toUpperCase() + row.id.slice(1);
+          // solo se cambian las teclas de juego (left/down/up/right); las del menú (uiLeft…) no se tocan
           for (const id of ['up', 'down', 'left', 'right']) {
             if (id === row.id) continue;
-            const otherUi = 'ui' + id[0].toUpperCase() + id.slice(1);
             prefs.keys[id] = (prefs.keys[id] ?? []).filter(k => k !== code);
-            prefs.keys[otherUi] = (prefs.keys[otherUi] ?? []).filter(k => k !== code);
           }
           prefs.keys[row.id] = [code];
-          prefs.keys[uiKey] = [code];
         }
         this.e.savePrefs();
         this.controlCapture = null;
@@ -236,7 +248,13 @@ export class MenuState implements State {
     if (!n) return;
     if (a.up) this.modSel = (this.modSel + n - 1) % n;
     if (a.down) this.modSel = (this.modSel + 1) % n;
+    if (code === 'Space' || code === 'KeyE') { ev?.preventDefault(); this.toggleMod(this.modSel); return; }
     if (a.ok) this.activateMod(this.modSel);
+  }
+
+  openEditor(s: SongEntry) {
+    const diff = s.diffs[this.diffIdx % s.diffs.length];
+    openChartEditor(this.e, s.song, diff, s.mod);
   }
 
   async play(s: SongEntry) {
@@ -245,6 +263,7 @@ export class MenuState implements State {
     const start = (retry = false) => {
       void e.switchState(() => new PlayState(e, {
         song: s.song, diffName: diff, diffSuffix: diffSuffix(diff), mod: s.mod, seenCutscene: retry,
+        onChartEditor: () => openChartEditor(e, s.song, diff, s.mod),
         onExit: () => { void e.switchState(() => new MenuState(e, 'freeplay')); },
         onRestart: () => start(true),
       })).catch(err => { console.error(err); e.toast('No se pudo iniciar: ' + err.message, '#ff7777', 8); e.switchState(new MenuState(e, 'freeplay')); });
@@ -266,7 +285,7 @@ export class MenuState implements State {
     this.searchFocus = false;
     const first = Math.max(0, Math.min(Math.max(0, this.modList.length - 5), this.modSel - 2));
     const k = Math.floor((my - 180) / 96);
-    if (mx > 240 && mx < 1040 && k >= 0 && k < 5 && first + k < this.modList.length) { this.modSel = first + k; this.activateMod(this.modSel); }
+    if (mx > 240 && mx < 1040 && k >= 0 && k < 5 && first + k < this.modList.length) { this.modSel = first + k; if (mx > 900) this.toggleMod(this.modSel); else this.activateMod(this.modSel); }
   }
 
   private text(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, align: CanvasTextAlign = 'left', alpha = 1, color = '#fff') {
@@ -333,14 +352,21 @@ export class MenuState implements State {
         if (sel) { ctx.save(); ctx.strokeStyle = '#7fe3ff'; ctx.lineWidth = 3; ctx.strokeRect(240, y, 800, 86); ctx.restore(); }
         const al = sel ? 1 : 0.65;
         this.text(ctx, m.name, 262, y + 24, 32, 'left', al);
-        const st = !installed ? 'NO INSTALADO' : m.kind === 'skin' ? (this.modActive(m) ? 'ACTIVA' : 'INACTIVA') : 'INSTALADO';
-        this.text(ctx, st, 1020, y + 24, 20, 'right', al, !installed ? '#ff8f8f' : m.kind === 'skin' && !this.modActive(m) ? '#ccc' : '#7fff7f');
+        const on = this.modActive(m);
+        if (!installed) this.text(ctx, 'NO INSTALADO', 1020, y + 24, 20, 'right', al, '#ff8f8f');
+        else {
+          // interruptor ON/OFF
+          ctx.save(); ctx.globalAlpha = al; ctx.fillStyle = on ? '#2e8b3d' : '#555'; ctx.fillRect(930, y + 12, 86, 26);
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(930, y + 12, 86, 26);
+          ctx.fillStyle = '#fff'; ctx.fillRect(on ? 984 : 934, y + 15, 28, 20); ctx.restore();
+          this.text(ctx, on ? 'ACTIVADO' : 'DESACTIVADO', 920, y + 25, 18, 'right', al, on ? '#7fff7f' : '#ff8f8f');
+        }
         this.text(ctx, (m.kind === 'skin' ? 'Skin' : 'Mod') + ' · ' + m.author, 262, y + 52, 16, 'left', al * 0.8, '#ccc');
         this.text(ctx, m.desc.length > 88 ? m.desc.slice(0, 86) + '…' : m.desc, 262, y + 72, 15, 'left', al * 0.8);
       });
       if (first > 0) this.text(ctx, '▲', W / 2, 170, 18, 'center', 0.6);
       if (first + VIS < list.length) this.text(ctx, '▼', W / 2, 180 + VIS * 96, 18, 'center', 0.6);
-      this.text(ctx, '/ buscar   ↑↓ elegir   ENTER: abrir / activar   ESC: volver', W / 2, H - 24, 18, 'center', 0.7);
+      this.text(ctx, '/ buscar   ↑↓ elegir   ENTER: abrir   ESPACIO o clic al interruptor: activar/desactivar   ESC: volver', W / 2, H - 24, 18, 'center', 0.7);
       return;
     }
     if (this.screen === 'options') {
@@ -402,9 +428,19 @@ export function startSong(e: Engine, song: string, diffName = 'Hard', mod = '', 
   const start = (retry = false) => {
     void e.switchState(() => new PlayState(e, {
       song, diffName, diffSuffix: diffSuffix(diffName), mod, stage: stage || undefined, seenCutscene: retry,
+      onChartEditor: () => openChartEditor(e, song, diffName, mod),
       onExit: () => { void e.switchState(() => new MenuState(e, 'freeplay')); },
       onRestart: () => start(true),
     }));
   };
   start();
+}
+
+/** Abre el chart editor de una canción; Esc vuelve a Freeplay y Enter la prueba con el chart editado (descárgalo con Ctrl+S). */
+export function openChartEditor(e: Engine, song: string, diffName: string, mod: string) {
+  void e.switchState(() => new ChartEditor(e, {
+    song, diffName, diffSuffix: diffSuffix(diffName), mod,
+    onExit: () => { void e.switchState(() => new MenuState(e, 'freeplay')); },
+    onPlay: () => startSong(e, song, diffName, mod),
+  })).catch(err => { console.error(err); e.toast('No se pudo abrir el chart editor: ' + err.message, '#ff7777', 8); void e.switchState(() => new MenuState(e, 'freeplay')); });
 }

@@ -48,6 +48,7 @@ export class Engine {
     this.input.attachCanvas(canvas);
     this.assets = new Assets(this.vfs, this.audio);
     this.assets.skinSserafim = this.prefs.sserafimBf;
+    this.vfs.disabled = new Set(this.prefs.disabledMods ?? []);
     this.input.onRawKey = (code, down, ev) => { if (down) this.state?.keyDown?.(code, ev); };
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -64,6 +65,12 @@ export class Engine {
   }
 
   savePrefs() { savePrefs(this.prefs); }
+  /** activa o desactiva un mod (se recuerda entre sesiones) */
+  setModEnabled(id: string, on: boolean) {
+    const d = new Set(this.prefs.disabledMods ?? []);
+    on ? d.delete(id) : d.add(id);
+    this.prefs.disabledMods = [...d]; this.vfs.disabled = d; this.savePrefs();
+  }
 
   toast(text: string, color = '#ffffff', seconds = 4) {
     this.toasts.push({ text, t: seconds, color });

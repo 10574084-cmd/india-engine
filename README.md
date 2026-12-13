@@ -108,3 +108,29 @@ Nueva pantalla **Mods** en el menú principal: catálogo de mods ya portados (`s
 - `Camera`: `setFilters`, `fill`, `stopFX/stopFlash/stopFade/stopShake`, `scrollX/Y`, etc.
 - `triggerEvent('Change Character', …)` con un personaje no precargado lo carga bajo demanda.
 - Ventanas (mover/redimensionar la ventana del juego): no se soporta, a propósito.
+
+## Formatos de stage soportados
+
+Un stage se busca por nombre (con variantes de mayúsculas, espacios/guiones) en `stages/`, `data/stages/`, `stages/<n>/stage.*` y `data/stages/<n>/`:
+
+- **Psych** `.json` (0.7 / 1.0 con `objects`, y variantes antiguas con `bf`/`dad`/`gf`, `cameraZoom`, etc.), **Lua** (`.lua`) y **HScript** (`.hx`).
+- **V-Slice / FNF 0.5+** `.json` (`props`, `characters`, `cameraZoom`, `zIndex`, animaciones sparrow, rectángulos `#RRGGBB`).
+- **Codename Engine** `.xml` (`<sprite>`, `<solid>`, `<boyfriend>`, `<dad>`, `<girlfriend>`, `<anim>`).
+- Nombres de stage de otros motores (`halloween`, `christmas`, `warzone`…) se asignan al stage vanilla equivalente si el mod no trae el suyo.
+
+En V-Slice y Codename las posiciones de los personajes son de los pies; el motor las convierte al tamaño del personaje (aproximado).
+
+## Clases HScript extra (auditoría contra Psych 1.0)
+
+Se comparó la API real de Psych (`psychlua/*.hx`, 223 funciones Lua y 47 callbacks): el motor ya cubría casi todo; faltaban `addToGroup`, `removeFromGroup` (ahora reales) y `updateScoreText`. En HScript se añadieron: `File`/`FileSystem` (lectura del VFS, escritura en localStorage), `FlxSave`, `Controls`, `FlxKey`, `FlxSort`, `FlxStringUtil`, `FlxVelocity`, `FlxArrayUtil`, `FlxDestroyUtil`, `FlxCollision`, `FlxGradient`, `FlxRect`/`Rectangle`, `haxe.Timer`, `FlxTimer` estático (`wait`), `Highscore`, `Difficulty`, `Rating`, `Mods`, `Achievements`, `Countdown`, `CustomSubstate`, `MusicBeatState`, `Main`, `Alphabet`, `Character`, `FlxTypeText`, `PsychCamera`, y emulaciones limitadas de `FlxBackdrop`/`FlxTrail`/`FlxBar`/`FlxVideoSprite`. Las ventanas (`Application`/`Window`) siguen sin soportarse a propósito.
+
+## Stages vacíos, cambio de stage y chart editor
+- Stages `void`/`empty`/`blank`/`none`/`nostage` (o un JSON con `"objects": []`) se cargan sin fondo ni suelo.
+- Scripts: Lua `changeStage('nombre')` (alias `loadStage`, `setStage`, `changeStageJson`, `clearStage()` = void, `getCurrentStage()`); HScript `game.changeStage('nombre')`. Quita el stage anterior, carga el nuevo (JSON/XML/Lua/HScript/void), recoloca a los personajes y llama `onStageChanged(nombre)`.
+- Options → **Chart Editor**: al activarlo, pulsa `7` en Freeplay o durante la canción. Clic izq. pone/quita notas, clic der. alarga sustains, `M` mustHit, `Ctrl+S` descarga el JSON, `Enter` prueba la canción, `Esc` sale.
+
+## Mod "Song342" (Mod 36) y activar/desactivar mods
+- Portado en `public/mods/Song342` (release `Claudea1`): song342 y picoerectfanmade. Optimizado de 88 MB a ~19 MB (imágenes sin uso eliminadas, PNG recomprimidos, audio OGG re-codificado).
+- El evento **Change Stage JSON** de ese mod está implementado de forma nativa (`PlayState.changeStage`), así que no se carga su `.hx`.
+- Los scripts que llaman a `Application.current.window.alert(...)` o `os.exit()` ya no rompen: la alerta sale como aviso en pantalla y `os.exit` se ignora.
+- En **Mods**: ESPACIO (o clic en el interruptor) activa/desactiva un mod. Un mod desactivado no aparece en Freeplay ni ejecuta sus scripts/assets globales; se recuerda entre sesiones (`prefs.disabledMods`).

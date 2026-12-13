@@ -12,7 +12,8 @@ import {
   loadNoteAtlas, loadEndsAtlas, setupNoteAnims, setupStrumAnims,
 } from './note';
 import { Bar, HealthIcon, loadIconAtlas } from './hud';
-import { StageFile, StageLayout, defaultStage, loadStageFile, buildNativeStage, applyStageLayout } from './stage';
+import { STAGE_ALIASES } from './stageformats';
+import { StageFile, StageLayout, defaultStage, loadStageFile, isVoidStageName, buildNativeStage, applyStageLayout } from './stage';
 import { ScriptHost } from '../lua/host';
 import { StageImpl, createStageImpl } from './stages';
 import { VideoSprite, resolveVideo } from './video';
@@ -35,6 +36,8 @@ export interface PlayOpts {
   seenCutscene?: boolean;  // true al reintentar (los mods saltan sus cutscenes)
   onExit: (r: { finished: boolean; score: number }) => void;
   onRestart?: () => void;
+  /** abre el chart editor (tecla 7 si la opción está activa) */
+  onChartEditor?: () => void;
 }
 
 export interface EventNote { strumTime: number; event: string; value1: string; value2: string }
@@ -210,6 +213,10 @@ export class PlayState implements State {
 
     // stage
     this.stageName = this.opts.stage || stageForSong(song);
+    { // nombres de stage de otros motores -> stage vanilla equivalente (solo si el mod no trae el suyo)
+      const n = this.stageName, al = STAGE_ALIASES[n.toLowerCase()];
+      if (al && al !== n && !['json', 'xml', 'lua', 'hx'].some(e => assets.exists(`stages/${n}.${e}`) || assets.exists(`data/stages/${n}.${e}`))) this.stageName = al;
+    }
     this.stage = (await loadStageFile(assets, this.stageName)) ?? defaultStage();
     assets.currentLevel = this.stage.directory ? this.stage.directory.toLowerCase() : null;
     this.isPixelStage = !!this.stage.isPixelStage || this.stage.stageUI === 'pixel';
@@ -341,6 +348,7 @@ export class PlayState implements State {
   private pendingVocalFile(_char: string): string { return ''; }
 
   private startCharPos(c: Character, gf = false) {
+    if (this.stage.anchor === 'feet') { c.x -= c.width / 2; c.y -= c.height; }
     c.x += c.positionArray[0]; c.y += c.positionArray[1];
     if (gf) c.danceEveryNumBeats = c.danceEveryNumBeats; // sin cambios; reservado
   }
@@ -763,6 +771,7 @@ export class PlayState implements State {
         else { const o = { v: this.songSpeed }; this.tweens.tween(o, { v: target }, dur / this.playbackRate, { ease: 'linear', onUpdate: () => { this.songSpeed = o.v; } }); }
         break;
       }
+      case 'Change Stage JSON': { void this.changeStage((v1 ?? '').trim()); break; }
       case 'Change Character': {
         const t = (v1 ?? '').toLowerCase().trim();
         const which = t === 'gf' || t === 'girlfriend' || t === '2' ? 2 : (t === 'dad' || t === 'opponent' || t === '1') ? 1 : 0;
@@ -809,6 +818,68 @@ export class PlayState implements State {
       console.warn('Change Character falló', name, err);
     }
   }
+  /**
+   * Cambia de escenario en plena canción (lo usan los scripts "Change Stage").
+   * Acepta stages JSON/XML/Lua/HScript o "void" (vacío). Quita los sprites del stage anterior y recoloca a los personajes.
+   */
+  private changingStage = false;
+  async changeStage(name: string): Promise<boolean> {
+    name = String(name ?? '').trim();
+    if (!name || this.changingStage) return false;
+    this.changingStage = true;
+    try {
+      const assets = this.e.assets;
+      const al = STAGE_ALIASES[name.toLowerCase()];
+      if (al && !['json', 'xml', 'lua', 'hx'].some(x => assets.exists(`stages/${name}.${x}`) || assets.exists(`data/stages/${name}.${x}`))) name = al;
+      const file = await loadStageFile(assets, name);
+      const hasScript = ['lua', 'hx'].some(x => assets.exists(`stages/${name}.${x}`) || assets.exists(`data/stages/${name}.${x}`));
+      if (!file && !hasScript && !isVoidStageName(name) && !['stage', 'spooky', 'philly', 'limo', 'mall', 'mallEvil', 'school', 'schoolEvil', 'tank'].includes(name)) {
+        console.warn('[stage] changeStage: no existe', name); this.e.toast(`Stage "${name}" no encontrado`, '#ffcc66', 4); return false;
+      }
+      // quitar el escenario anterior
+      const old = new Set<Drawable>(this.layerBack);
+      for (const m of this.stageLayout?.marks ?? []) for (const o of m.items) old.add(o);
+      for (const [tag, o] of [...this.luaSprites]) if (old.has(o)) this.luaSprites.delete(tag);
+      this.layerBack.length = 0;
+      for (let i = this.layerFront.length - 1; i >= 0; i--) if (old.has(this.layerFront[i])) this.layerFront.splice(i, 1);
+      this.stageLayout = null; this.stageImpl = null;
+      this.stageName = name;
+      this.stage = file ?? (isVoidStageName(name) ? { ...defaultStage(), void: true } : defaultStage());
+      assets.currentLevel = this.stage.directory ? this.stage.directory.toLowerCase() : null;
+      this.defaultCamZoom = this.stage.defaultZoom ?? 0.9;
+      this.cams.game.defaultZoom = this.defaultCamZoom;
+      this.cameraSpeed = this.stage.camera_speed ?? 1;
+      [this.BF_X, this.BF_Y] = this.stage.boyfriend ?? [770, 100];
+      [this.GF_X, this.GF_Y] = this.stage.girlfriend ?? [400, 130];
+      [this.DAD_X, this.DAD_Y] = this.stage.opponent ?? [100, 100];
+      this.boyfriendCameraOffset = this.stage.camera_boyfriend ?? [0, 0];
+      this.opponentCameraOffset = this.stage.camera_opponent ?? [0, 0];
+      this.girlfriendCameraOffset = this.stage.camera_girlfriend ?? [0, 0];
+      // scripts del nuevo stage + montaje
+      this.scripts.stageHandledByScript = false;
+      await this.scripts.loadAll('stage');
+      if (!this.scripts.stageHandledByScript) {
+        this.stageImpl = createStageImpl(this);
+        if (this.stageImpl) { this.stageImpl.phase = 'create'; await this.stageImpl.create(); this.stageImpl.phase = 'post'; await this.stageImpl.createPost(); }
+        else await buildNativeStage(this);
+      }
+      this.layerFrontMark = this.layerFront.length;
+      // recolocar personajes
+      const place = (c: Character | null, x: number, y: number, gf = false) => { if (!c) return; c.x = x; c.y = y; this.startCharPos(c, gf); };
+      place(this.gf, this.GF_X, this.GF_Y, true); place(this.dad, this.DAD_X, this.DAD_Y); place(this.boyfriend, this.BF_X, this.BF_Y);
+      if (this.gf) this.gf.visible = !this.stage.hide_girlfriend;
+      applyStageLayout(this);
+      this.scripts.call('onLoadStage');
+      this.scripts.call('onStageChanged', [name]);
+      this.moveCameraSection(this.curSection);
+      return true;
+    } catch (err) {
+      console.warn('changeStage falló', name, err); return false;
+    } finally { this.changingStage = false; }
+  }
+  loadStage(name: string) { return this.changeStage(name); }
+  setStage(name: string) { return this.changeStage(name); }
+
   private swapChar(old: Character, nw: Character) {
     const i = this.layerChars.indexOf(old);
     if (i >= 0) this.layerChars[i] = nw; else this.layerChars.push(nw);
@@ -1555,7 +1626,7 @@ export class PlayState implements State {
   }
 
   keyDown(code: string) {
-    void code;
+    if ((code === 'Digit7' || code === 'Numpad7') && this.prefs.chartEditor && this.opts.onChartEditor && this.mode === 'play') this.opts.onChartEditor();
   }
 
   // ====================================================================== utilidades para scripts

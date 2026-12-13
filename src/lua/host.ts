@@ -129,8 +129,13 @@ export class ScriptHost {
     };
     if (phase === 'stage') {
       const before = queue.length + hxQueue.length;
-      addFile(`stages/${ps.stageName}.lua`);
-      addFile(`stages/${ps.stageName}.hx`);
+      const sn = ps.stageName;
+      for (const n of new Set([sn, sn.toLowerCase(), sn.replace(/ /g, '-'), sn.replace(/ /g, '_')])) {
+        for (const d of ['stages', 'data/stages', `stages/${n}`, `data/stages/${n}`]) {
+          const b = d.endsWith('/' + n) ? `${d}/stage` : `${d}/${n}`;
+          addFile(`${b}.lua`); addFile(`${b}.hx`);
+        }
+      }
       if (queue.length + hxQueue.length > before) this.stageHandledByScript = true;
     } else {
     addDir('scripts');
@@ -139,7 +144,8 @@ export class ScriptHost {
       if (!n) continue; addFile(`characters/${n}.lua`); addFile(`characters/${n}.hx`);
     }
     const evs = new Set(ps.eventNotes.map(x => x.event));
-    for (const ev of evs) { addFile(`custom_events/${ev}.lua`); addFile(`custom_events/${ev}.hx`); }
+    // "Change Stage JSON" (custom_events/*.hx de los mods) está implementado de forma nativa en el motor
+    for (const ev of evs) { if (/^change stage json$/i.test(ev)) continue; addFile(`custom_events/${ev}.lua`); addFile(`custom_events/${ev}.hx`); }
     const types = new Set<string>();
     ps.song.notes.forEach(s => s.sectionNotes.forEach(n => { if (typeof n[3] === 'string' && n[3]) types.add(n[3]); }));
     for (const t of types) { addFile(`custom_notetypes/${t}.lua`); addFile(`custom_notetypes/${t}.hx`); }
@@ -652,7 +658,19 @@ export class ScriptHost {
     });
     def('setPropertyLuaSprite', (tag: string, v: string, val: any) => host.setProp(tag + '.' + v, val));
     def('getPropertyLuaSprite', (tag: string, v: string) => host.getProp(tag + '.' + v));
-    def('removeFromGroup', () => false);
+    const groupArr = (g: string): any => { const r = host.resolve(String(g)); if (!r) return null; const v = r.parent?.[r.key]; return v ?? null; };
+    def('addToGroup', (group: string, tag: string, index = -1) => {
+      const g = groupArr(group), o = ps.luaSprites.get(String(tag)) ?? ps.luaTexts.get(String(tag)); if (!g || !o) return false;
+      const arr = Array.isArray(g) ? g : g.members ?? g.items; if (!Array.isArray(arr)) return false;
+      if (arr.includes(o)) return true; ps.removeDrawable(o);
+      if (index >= 0 && index <= arr.length) arr.splice(index, 0, o); else arr.push(o); return true;
+    });
+    def('removeFromGroup', (group: string, index = -1, dontDestroy = false) => {
+      const g = groupArr(group); const arr = Array.isArray(g) ? g : g?.members ?? g?.items; if (!Array.isArray(arr)) return false;
+      const i = index < 0 ? arr.length - 1 : index; const o = arr[i]; if (!o) return false; arr.splice(i, 1);
+      if (!dontDestroy) { o.visible = false; o.alive = false; } return true;
+    });
+    def('updateScoreText', () => { ps.updateScoreText(); return true; });
 
     // ---------------------------------------------------------- sprites
     def('makeLuaSprite', (tag: string, image: string | null, x = 0, y = 0) => { host.makeSprite(tag, image, x, y, false); });
@@ -930,6 +948,10 @@ export class ScriptHost {
     def('getVideoTime', (tag: string) => { const v = ps.luaSprites.get(tag); return v instanceof VideoSprite ? v.time : 0; });
     def('getVideoDuration', (tag: string) => { const v = ps.luaSprites.get(tag); return v instanceof VideoSprite ? v.duration : 0; });
     def('loadSong', () => false);
+    // cambiar de escenario en plena canción (scripts tipo "Change Stage"); "void" = vacío
+    for (const n of ['changeStage', 'loadStage', 'setStage', 'changeStageJson', 'changeStageJSON', 'switchStage']) def(n, (name: string) => { void ps.changeStage(String(name)); return true; });
+    def('getCurrentStage', () => ps.stageName);
+    def('clearStage', () => { void ps.changeStage('void'); return true; });
 
     // ---------------------------------------------------------- teclado y ratón
     const keyMap: Record<string, string> = { left: 'left', down: 'down', up: 'up', right: 'right', accept: 'accept', back: 'back', pause: 'pause', reset: 'reset' };
@@ -1046,6 +1068,16 @@ export class ScriptHost {
       return toLua(r);
     });
     try { script.lua.doStringSync(`for _, n in ipairs({'callMethodFromClass', 'runHaxeFunction', 'runHaxeCode'}) do local f = _G[n]; _G[n] = function(...) local r = f(...); if r == '__LUATABLE__' then local t = __LT; __LT = nil; return t end; return r end end`); } catch { /* sin motor */ }
+    // Funciones de ventana/sistema (alertas, título, os.exit) que usan algunos mods: se ignoran sin romper el script
+    def('__winAlert', (title: string, msg: string) => { ps.e.toast(`${title ?? ''}: ${msg ?? ''}`, '#ffffff', 4); });
+    try {
+      script.lua.doStringSync(`
+        local noop = function() end
+        local win = setmetatable({ alert = function(a, b, c) if type(a) == 'table' then __winAlert(b, c) else __winAlert(a, b) end end }, { __index = function() return noop end, __newindex = function() end })
+        Application = { current = { window = win, onUpdate = {}, meta = {} } }
+        if os then os.exit = noop; os.execute = noop end
+      `);
+    } catch { /* sin motor */ }
     def('instanceArg', (tag: string) => ({ __instance: String(tag) }));
     def('createInstance', (tag: string, cls: string, args?: any) => {
       const c = String(cls).split('.').pop(); const a = argList(args);
