@@ -130,7 +130,7 @@ Se comparó la API real de Psych (`psychlua/*.hx`, 223 funciones Lua y 47 callba
 - Options → **Chart Editor**: al activarlo, pulsa `7` en Freeplay o durante la canción. Clic izq. pone/quita notas, clic der. alarga sustains, `M` mustHit, `Ctrl+S` descarga el JSON, `Enter` prueba la canción, `Esc` sale.
 
 ## Mod "Song342" (Mod 36) y activar/desactivar mods
-- Portado en `public/mods/Song342` (release `Claudea1`): song342 y picoerectfanmade. Optimizado de 88 MB a ~19 MB (imágenes sin uso eliminadas, PNG recomprimidos, audio OGG re-codificado).
+- Portado como paquete instalable: `public/packs/Song342.zip` (16 MB, viene en el repo). En Mods aparece el botón **INSTALAR**; se descarga, se monta y se guarda en el navegador (IndexedDB) para la próxima vez. SUPR (dos veces) lo desinstala. Origen: release `Claudea1`; optimizado de 88 a 16 MB.
 - El evento **Change Stage JSON** de ese mod está implementado de forma nativa (`PlayState.changeStage`), así que no se carga su `.hx`.
 - Los scripts que llaman a `Application.current.window.alert(...)` o `os.exit()` ya no rompen: la alerta sale como aviso en pantalla y `os.exit` se ignora.
 - En **Mods**: ESPACIO (o clic en el interruptor) activa/desactiva un mod. Un mod desactivado no aparece en Freeplay ni ejecuta sus scripts/assets globales; se recuerda entre sesiones (`prefs.disabledMods`).
