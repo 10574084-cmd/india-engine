@@ -5,3 +5,5 @@ public/assets
 public/mods
 public/vfs-manifest.json
 *.zip
+# packs de mods instalables desde el menú Mods (sí se suben)
+!public/packs/*.zip

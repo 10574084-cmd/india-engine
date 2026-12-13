@@ -1,4 +1,5 @@
 import { Engine } from './engine/engine';
+import { restoreInstalledMods } from './engine/modstore';
 import { MenuState, startSong } from './menus/menus';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -13,6 +14,7 @@ async function boot() {
     const n = await engine.vfs.addManifest('./', './vfs-manifest.json');
     status.textContent = `Assets base cargados (${n} archivos)`;
   } catch { status.textContent = 'Sin assets base: cárgalos con el botón'; }
+  await restoreInstalledMods(engine);
   await engine.vfs.scanPacks();
   await engine.switchState(new MenuState(engine));
   engine.start();

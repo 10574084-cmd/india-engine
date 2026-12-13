@@ -3,6 +3,7 @@ import { Engine, State, ENGINE_NAME, ENGINE_VERSION } from '../engine/engine';
 import { W, H } from '../engine/display';
 import { getScore } from '../engine/save';
 import { ChartEditor } from './charteditor';
+import { installPack, uninstallPack } from '../engine/modstore';
 import { PlayState } from '../game/playstate';
 import { PORTED_MODS, PortedMod } from '../builtin/portedMods';
 import { clearCharCache } from '../game/character';
@@ -93,11 +94,28 @@ export class MenuState implements State {
     const q = this.query.trim().toLowerCase();
     return q ? all.filter(({ mod: m }) => (m.name + ' ' + m.desc + ' ' + m.tags.join(' ') + ' ' + m.author).toLowerCase().includes(q)) : all;
   }
+  /** descarga en curso desde el botón INSTALAR */
+  private installing: { id: string; frac: number } | null = null;
+  private delArm = 0;
+  private async installMod(m: PortedMod) {
+    if (!m.pack || this.installing) return;
+    this.installing = { id: m.id, frac: 0 };
+    try {
+      await installPack(this.e, m.id, m.pack, f => { if (this.installing) this.installing.frac = f; });
+      this.reload(); this.e.toast(`"${m.name}" instalado y guardado en tu navegador`, '#7fff7f', 4);
+    } catch (err) { console.error(err); this.e.toast(`No se pudo instalar "${m.name}": ${(err as Error).message}`, '#ff7777', 8); }
+    this.installing = null;
+  }
+  private async removeMod(i: number) {
+    const e = this.modList[i]; if (!e || !e.mod.pack || !e.installed) return;
+    if (this.t - this.delArm > 3) { this.delArm = this.t; this.e.toast(`Pulsa SUPR otra vez para desinstalar "${e.mod.name}"`, '#ffcc66', 3); return; }
+    this.delArm = 0; await uninstallPack(this.e, e.mod.id); this.reload(); this.e.toast(`"${e.mod.name}" desinstalado`, '#ffcc66', 3);
+  }
   private modActive(m: PortedMod) { return m.kind === 'skin' ? this.e.prefs.sserafimBf : !this.e.vfs.disabled.has(m.id); }
   /** activa/desactiva el mod seleccionado (interruptor) */
   private toggleMod(i: number) {
     const e = this.modList[i]; if (!e) return;
-    if (!e.installed) { this.e.toast(`"${e.mod.name}" no está instalado en esta copia`, '#ffcc66', 4); return; }
+    if (!e.installed) { this.activateMod(i); return; }
     if (e.mod.kind === 'skin') { this.activateMod(i); return; }
     const on = this.e.vfs.disabled.has(e.mod.id);
     this.e.setModEnabled(e.mod.id, on); this.reload();
@@ -105,7 +123,7 @@ export class MenuState implements State {
   }
   private activateMod(i: number) {
     const e = this.modList[i]; if (!e) return;
-    if (!e.installed) { this.e.toast(`"${e.mod.name}" no está instalado en esta copia`, '#ffcc66', 4); return; }
+    if (!e.installed) { if (e.mod.pack) void this.installMod(e.mod); else this.e.toast(`"${e.mod.name}" no está instalado en esta copia`, '#ffcc66', 4); return; }
     if (e.mod.kind !== 'skin' && this.e.vfs.disabled.has(e.mod.id)) { this.e.toast(`"${e.mod.name}" está desactivado: pulsa ESPACIO para activarlo`, '#ffcc66', 4); return; }
     if (e.mod.kind === 'skin') {
       const p = this.e.prefs; p.sserafimBf = !p.sserafimBf; this.e.assets.skinSserafim = p.sserafimBf;
@@ -248,6 +266,7 @@ export class MenuState implements State {
     if (!n) return;
     if (a.up) this.modSel = (this.modSel + n - 1) % n;
     if (a.down) this.modSel = (this.modSel + 1) % n;
+    if (code === 'Delete' || code === 'Backspace') { void this.removeMod(this.modSel); return; }
     if (code === 'Space' || code === 'KeyE') { ev?.preventDefault(); this.toggleMod(this.modSel); return; }
     if (a.ok) this.activateMod(this.modSel);
   }
@@ -285,7 +304,7 @@ export class MenuState implements State {
     this.searchFocus = false;
     const first = Math.max(0, Math.min(Math.max(0, this.modList.length - 5), this.modSel - 2));
     const k = Math.floor((my - 180) / 96);
-    if (mx > 240 && mx < 1040 && k >= 0 && k < 5 && first + k < this.modList.length) { this.modSel = first + k; if (mx > 900) this.toggleMod(this.modSel); else this.activateMod(this.modSel); }
+    if (mx > 240 && mx < 1040 && k >= 0 && k < 5 && first + k < this.modList.length) { this.modSel = first + k; if (mx > 900 && this.modList[this.modSel]?.installed) this.toggleMod(this.modSel); else this.activateMod(this.modSel); }
   }
 
   private text(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, align: CanvasTextAlign = 'left', alpha = 1, color = '#fff') {
@@ -353,7 +372,13 @@ export class MenuState implements State {
         const al = sel ? 1 : 0.65;
         this.text(ctx, m.name, 262, y + 24, 32, 'left', al);
         const on = this.modActive(m);
-        if (!installed) this.text(ctx, 'NO INSTALADO', 1020, y + 24, 20, 'right', al, '#ff8f8f');
+        if (!installed && m.pack) {
+          const ins = this.installing?.id === m.id;
+          ctx.save(); ctx.globalAlpha = al; ctx.fillStyle = '#2a5fb8'; ctx.fillRect(840, y + 10, 176, 30);
+          if (ins) { ctx.fillStyle = '#4fc36a'; ctx.fillRect(840, y + 10, 176 * (this.installing!.frac || 0.03), 30); }
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(840, y + 10, 176, 30); ctx.restore();
+          this.text(ctx, ins ? `DESCARGANDO ${Math.round((this.installing!.frac || 0) * 100)}%` : `INSTALAR (${m.sizeMB ?? '?'} MB)`, 928, y + 25, 17, 'center', al);
+        } else if (!installed) this.text(ctx, 'NO INSTALADO', 1020, y + 24, 20, 'right', al, '#ff8f8f');
         else {
           // interruptor ON/OFF
           ctx.save(); ctx.globalAlpha = al; ctx.fillStyle = on ? '#2e8b3d' : '#555'; ctx.fillRect(930, y + 12, 86, 26);
@@ -361,12 +386,12 @@ export class MenuState implements State {
           ctx.fillStyle = '#fff'; ctx.fillRect(on ? 984 : 934, y + 15, 28, 20); ctx.restore();
           this.text(ctx, on ? 'ACTIVADO' : 'DESACTIVADO', 920, y + 25, 18, 'right', al, on ? '#7fff7f' : '#ff8f8f');
         }
-        this.text(ctx, (m.kind === 'skin' ? 'Skin' : 'Mod') + ' · ' + m.author, 262, y + 52, 16, 'left', al * 0.8, '#ccc');
+        this.text(ctx, (m.kind === 'skin' ? 'Skin' : 'Mod') + ' · ' + m.author + (m.pack && installed && sel ? '  ·  SUPR: desinstalar' : ''), 262, y + 52, 16, 'left', al * 0.8, '#ccc');
         this.text(ctx, m.desc.length > 88 ? m.desc.slice(0, 86) + '…' : m.desc, 262, y + 72, 15, 'left', al * 0.8);
       });
       if (first > 0) this.text(ctx, '▲', W / 2, 170, 18, 'center', 0.6);
       if (first + VIS < list.length) this.text(ctx, '▼', W / 2, 180 + VIS * 96, 18, 'center', 0.6);
-      this.text(ctx, '/ buscar   ↑↓ elegir   ENTER: abrir   ESPACIO o clic al interruptor: activar/desactivar   ESC: volver', W / 2, H - 24, 18, 'center', 0.7);
+      this.text(ctx, '/ buscar  ↑↓ elegir  ENTER: abrir / instalar  ESPACIO o clic al interruptor: activar/desactivar  ESC: volver', W / 2, H - 24, 18, 'center', 0.7);
       return;
     }
     if (this.screen === 'options') {
