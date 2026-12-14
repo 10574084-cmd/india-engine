@@ -134,3 +134,6 @@ Se comparó la API real de Psych (`psychlua/*.hx`, 223 funciones Lua y 47 callba
 - El evento **Change Stage JSON** de ese mod está implementado de forma nativa (`PlayState.changeStage`), así que no se carga su `.hx`.
 - Los scripts que llaman a `Application.current.window.alert(...)` o `os.exit()` ya no rompen: la alerta sale como aviso en pantalla y `os.exit` se ignora.
 - En **Mods**: ESPACIO (o clic en el interruptor) activa/desactiva un mod. Un mod desactivado no aparece en Freeplay ni ejecuta sus scripts/assets globales; se recuerda entre sesiones (`prefs.disabledMods`).
+
+## Fix Mirrored Charts
+Algunos charts (p. ej. Song342) ponen todas las notas en tu lado: en los compases donde la cámara enfoca al oponente (`mustHitSection: false`) las notas están en las columnas 4-7, que Psych lee como del jugador. Si el chart tiene <20 % de notas de oponente y esas secciones traen casi todo en 4-7, India Engine intercambia las mitades de esas secciones (el oponente las toca solo). Se avisa con un toast y se apaga en Options → Fix Mirrored Charts. No modifica el archivo del chart.

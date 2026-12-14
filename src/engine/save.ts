@@ -11,6 +11,8 @@ export interface Prefs {
   sserafimBf: boolean;
   /** mods del menú "Mods" que el jugador desactivó */
   disabledMods: string[];
+  /** corrige charts que ponen todas las notas (incluidas las del oponente) en tu lado */
+  fixMirroredCharts: boolean;
   freeplayCharacterControls: boolean;
   freeplayHeyKey: string;
   /** permite abrir el chart editor con 7 (Freeplay y durante la canción) */
@@ -23,7 +25,7 @@ export const defaultPrefs = (): Prefs => ({
   noteOffset: 0, ratingOffset: 0, sickWindow: 45, goodWindow: 90, badWindow: 135,
   hideHud: false, timeBarType: 'Time Left', camZooms: true, scoreZoom: true, healthBarAlpha: 1,
   antialiasing: true, lowQuality: false, hitsoundVolume: 0, volume: 1, flashing: true, comboStacking: true, botplay: false,
-  scrollSpeed: 0, practice: false, healthGain: 1, healthLoss: 1, scripts: {}, sserafimBf: false, disabledMods: [],
+  scrollSpeed: 0, practice: false, healthGain: 1, healthLoss: 1, scripts: {}, sserafimBf: false, disabledMods: [], fixMirroredCharts: true,
   freeplayCharacterControls: false, freeplayHeyKey: 'Space', chartEditor: false,
   keys: {
     left: ['KeyA', 'ArrowLeft'], down: ['KeyS', 'ArrowDown'], up: ['KeyW', 'ArrowUp'], right: ['KeyD', 'ArrowRight'],

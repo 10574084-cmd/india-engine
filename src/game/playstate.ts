@@ -5,7 +5,7 @@ import { TweenManager } from '../engine/tween';
 import { Track } from '../engine/audio';
 import { formatSongPath } from '../engine/assets';
 import { saveScore } from '../engine/save';
-import { SwagSong, loadChart, stageForSong, chartStats } from './chart';
+import { SwagSong, loadChart, stageForSong, chartStats, fixMirroredSections } from './chart';
 import { Character, preloadCharacter, clearCharCache } from './character';
 import {
   Note, StrumNote, SWAG_WIDTH, COL_ARRAY, SING_ANIMS, DEFAULT_NOTE_SKIN, ARROW_RGB, ARROW_RGB_PIXEL,
@@ -195,6 +195,10 @@ export class PlayState implements State {
     const song = await loadChart(assets, this.opts.song, this.opts.diffSuffix);
     if (!song) throw new Error(`No se encontró el chart de "${this.opts.song}" (${this.opts.diffName})`);
     this.song = song;
+    if (this.prefs.fixMirroredCharts !== false) {
+      const moved = fixMirroredSections(song);
+      if (moved) { console.info('[chart] secciones del oponente corregidas:', moved, 'notas'); this.e.toast(`Chart corregido: ${moved} notas pasaron al oponente (se puede apagar en Options)`, '#7fe3ff', 5); }
+    }
     this.chartInfo = chartStats(song);
     console.info('[chart]', this.opts.song, this.opts.diffName, JSON.stringify(this.chartInfo));
     if (this.chartInfo.notesOver8 > 0) this.e.toast(`Chart con notas de más de 8 teclas (${this.chartInfo.notesOver8}): India Engine solo soporta 4 teclas`, '#ffcc66', 6);
