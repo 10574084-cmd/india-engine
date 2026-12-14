@@ -12,6 +12,10 @@ export class RichardTakeover {
   private g: CanvasRenderingContext2D;
   private lastT = -1; private t = 0; private started = false; private ready = false;
   private url: string;
+  // variación aleatoria en cada aparición
+  private flip = Math.random() < 0.5; private sc = 0.75 + Math.random() * 0.6;
+  private ox = (Math.random() - 0.5) * 360; private oy = (Math.random() - 0.5) * 120;
+  private rot = (Math.random() - 0.5) * 0.25; private rate = 0.9 + Math.random() * 0.35;
 
   constructor(private e: Engine, url = './richard/richard.mp4') {
     this.url = url;
@@ -22,7 +26,7 @@ export class RichardTakeover {
     v.addEventListener('ended', () => { this.done = true; });
     v.addEventListener('error', () => { this.failed = true; this.done = true; console.warn('[richard] no se pudo cargar el video'); });
     v.addEventListener('canplay', () => { this.ready = true; });
-    v.src = url;
+    v.src = url; v.playbackRate = this.rate;
     void v.play().then(() => { this.started = true; }).catch(() => {
       // algunos navegadores bloquean el audio sin gesto: se reintenta en silencio
       v.muted = true; void v.play().then(() => { this.started = true; }).catch(() => { this.failed = true; this.done = true; });
@@ -59,7 +63,9 @@ export class RichardTakeover {
   draw(ctx: CanvasRenderingContext2D) {
     if (!this.ready || this.lastT < 0) return;
     const a = Math.min(1, this.t / 0.25);
-    ctx.save(); ctx.globalAlpha = a; ctx.drawImage(this.cv, 0, 0, W, H); ctx.restore();
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.translate(W / 2 + this.ox, H / 2 + this.oy); ctx.rotate(this.rot); ctx.scale(this.flip ? -this.sc : this.sc, this.sc);
+    ctx.drawImage(this.cv, -W / 2, -H / 2, W, H); ctx.restore();
   }
 
   destroy() {
