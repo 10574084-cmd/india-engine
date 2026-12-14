@@ -97,6 +97,25 @@ export class Atlas {
     return a;
   }
 
+  private opaqueCache: boolean | undefined;
+  /** true si la imagen entera no tiene ningún píxel transparente (se calcula una vez; solo para hojas de un único frame grandes) */
+  isOpaque(): boolean {
+    if (this.opaqueCache !== undefined) return this.opaqueCache;
+    let ok = false;
+    try {
+      const w = this.width, h = this.height;
+      if (this.frames.length === 1 && w >= 320 && h >= 180 && w * h <= 4096 * 4096) {
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true })!;
+        g.drawImage(this.img as any, 0, 0);
+        const d = g.getImageData(0, 0, w, h).data;
+        ok = true;
+        for (let i = 3; i < d.length; i += 4) if (d[i] < 255) { ok = false; break; }
+      }
+    } catch { ok = false; }
+    return (this.opaqueCache = ok);
+  }
+
   /** Imagen multiplicada por un color (para sprite.color / tintes). */
   tinted(color: number): Src {
     if ((color & 0xffffff) === 0xffffff) return this.img;
@@ -437,6 +456,25 @@ export class Sprite implements Drawable {
     }
   }
 
+  /**
+   * true si este sprite, tal como se dibuja ahora, tapa por completo lo que la cámara ve (opaco, sin giro/blend/efectos).
+   * Se usa para no dibujar los fondos que quedan debajo (ahorra muchísimo con fondos apilados de pantalla completa).
+   */
+  coversViewport(cam: Camera): boolean {
+    if (!this.visible || this.angle || this.blend || this.fx || this.srcOverride || cam.angle) return false;
+    if (this.alpha < 0.999 || cam.alpha < 0.999 || !this.atlas) return false;
+    const f = this.currentFrame();
+    if (!f || f.img || !this.atlas.isOpaque() || f.w !== this.atlas.width || f.h !== this.atlas.height) return false;
+    const tx = this.x - this.offset.x - cam.scroll.x * this.scrollFactor.x + this.origin.x;
+    const ty = this.y - this.offset.y - cam.scroll.y * this.scrollFactor.y + this.origin.y;
+    const sx = this.scale.x * (this.flipX ? -1 : 1), sy = this.scale.y * (this.flipY ? -1 : 1);
+    const x0 = tx + sx * (-this.origin.x - f.fx), x1 = x0 + sx * f.w;
+    const y0 = ty + sy * (-this.origin.y - f.fy), y1 = y0 + sy * f.h;
+    const z = cam.zoom || 1, m = 64;
+    const vx0 = W / 2 - W / (2 * z) - m, vx1 = W / 2 + W / (2 * z) + m;
+    const vy0 = H / 2 - H / (2 * z) - m, vy1 = H / 2 + H / (2 * z) + m;
+    return Math.min(x0, x1) <= vx0 && Math.max(x0, x1) >= vx1 && Math.min(y0, y1) <= vy0 && Math.max(y0, y1) >= vy1;
+  }
   getScreenPosition(cam?: Camera) { return { x: this.x - (cam?.scroll.x ?? 0) * this.scrollFactor.x, y: this.y - (cam?.scroll.y ?? 0) * this.scrollFactor.y }; }
   draw(ctx: CanvasRenderingContext2D, cam: Camera) {
     if (!this.visible || this.alpha <= 0 || !this.atlas) return;

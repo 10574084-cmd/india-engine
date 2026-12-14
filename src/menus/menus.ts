@@ -161,6 +161,8 @@ export class MenuState implements State {
       { name: 'Hide HUD', get: () => p.hideHud, set: () => { p.hideHud = !p.hideHud; } },
       { name: 'Camera Zooms', get: () => p.camZooms, set: () => { p.camZooms = !p.camZooms; } },
       { name: 'Low Quality', get: () => p.lowQuality, set: () => { p.lowQuality = !p.lowQuality; } },
+      { name: 'Auto Resolution', toggle: true, desc: 'Si el juego va lento, baja sola la resolución interna para mantener los FPS (apágalo para la máxima nitidez).',
+        get: () => (p.renderQuality ?? 'auto') === 'auto', set: () => { p.renderQuality = (p.renderQuality ?? 'auto') === 'auto' ? 'high' : 'auto'; this.e.resize(); } },
       { name: 'Botplay', get: () => p.botplay, set: () => { p.botplay = !p.botplay; } },
       { name: 'Freeplay Character Controls', toggle: true, desc: 'Flechas/WASD hacen cantar a BF sin notas; SPACE reproduce Hey! si existe.',
         get: () => p.freeplayCharacterControls, set: () => { p.freeplayCharacterControls = !p.freeplayCharacterControls; } },

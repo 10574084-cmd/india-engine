@@ -140,3 +140,8 @@ Algunos charts (p. ej. Song342) ponen todas las notas en tu lado: en los compase
 
 ## Swap Sides
 Options → **Swap Sides** intercambia los lados: tus teclas tocan las notas que normalmente son del oponente (y la cámara sigue el cambio). Útil si un chart te llega "al revés".
+
+## Rendimiento
+- **Auto Resolution** (Options, activado por defecto): si el promedio de fotogramas supera ~26 ms, baja la resolución interna del canvas en pasos (×0.8 hasta 0.5) para mantener los FPS; no sube sola. Apágalo para la máxima nitidez.
+- **Oclusión de fondos**: si un sprite opaco de pantalla completa tapa todo lo que ve la cámara, no se dibuja lo que hay debajo en esa capa.
+- Song342: ~30 fps → ~60 fps en la prueba (7 capas de 1920×1080 apiladas son lo más pesado).
