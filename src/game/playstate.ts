@@ -126,7 +126,7 @@ export class PlayState implements State {
   mode: 'load' | 'play' | 'pause' | 'dead' | 'takeover' = 'load';
   /** Richard Takeover (opción): probabilidad por segundo de que el video interrumpa la canción */
   private richard: RichardTakeover | null = null; private richardAcc = 0; private richardCool = 0;
-  static readonly RICHARD_CHANCE = 0.05;
+  static readonly RICHARD_CHANCE = 0.03;
   generatedMusic = false;
   inCutscene = false;
   seenCutscene = false;
@@ -635,7 +635,7 @@ export class PlayState implements State {
       if (this.richardAcc >= 1) {
         this.richardAcc -= 1;
         if (this.richardCool <= 0 && !this.endingSong && !this.sub && !this.inCutscene && this.startedCountdown
-          && this.cond.songPosition > 2000 && this.cond.songPosition < this.songLength - 3000 && Math.random() < PlayState.RICHARD_CHANCE) this.startRichard();
+          && this.cond.songPosition > 6000 && this.cond.songPosition < this.songLength - 8000 && Math.random() < PlayState.RICHARD_CHANCE) this.startRichard();
       }
     }
 
@@ -1383,7 +1383,7 @@ export class PlayState implements State {
     if (r.done) this.endRichard();
   }
   private endRichard() {
-    this.richard?.destroy(); this.richard = null; this.richardCool = 4 + Math.random() * 30; this.richardAcc = 0;
+    this.richard?.destroy(); this.richard = null; this.richardCool = 25; this.richardAcc = 0;
     // reanuda la canción exactamente donde se interrumpió
     this.mode = 'play'; this.paused = false;
     this.audioAnchor = this.e.audio.ctx.currentTime - this.pausedPos / 1000 / this.playbackRate;
