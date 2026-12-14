@@ -461,6 +461,7 @@ export class PlayState implements State {
         const data = ((rawData % 4) + 4) % 4;
         let must = sec.mustHitSection;
         if (rawData > 3) must = !must;
+        if (this.prefs.swapSides) must = !must;
         const n = new Note();
         n.noteData = data; n.strumTime = time + off; n.mustPress = must;
         n.sustainLength = Math.max(0, +sn[2] || 0);
@@ -688,7 +689,7 @@ export class PlayState implements State {
       this.scripts.call('onMoveCamera', ['gf']);
       return;
     }
-    const isDad = s.mustHitSection !== true;
+    const isDad = (s.mustHitSection !== true) !== !!this.prefs.swapSides;
     this.moveCamera(isDad);
     this.scripts.call('onMoveCamera', [isDad ? 'dad' : 'boyfriend']);
   }
