@@ -1384,11 +1384,10 @@ export class PlayState implements State {
   }
   private endRichard() {
     this.richard?.destroy(); this.richard = null; this.richardCool = 25; this.richardAcc = 0;
-    // reanuda la canción exactamente donde se interrumpió
+    // después del baile la canción se salta (termina)
     this.mode = 'play'; this.paused = false;
-    this.audioAnchor = this.e.audio.ctx.currentTime - this.pausedPos / 1000 / this.playbackRate;
-    this.scheduleAudio(this.pausedPos >= 0 ? this.pausedPos : 0);
     this.tweens.setPaused(false);
+    this.endSong();
   }
 
   private updatePause() {
@@ -1592,6 +1591,8 @@ export class PlayState implements State {
     for (const cam of [this.cams.game, this.cams.hud, this.cams.other]) {
       cam.begin(ctx);
       for (const layer of order) {
+        // Richard Takeover: en el fondo, detrás de los personajes
+        if (layer === this.layerChars && cam.name === 'game' && this.mode === 'takeover' && this.richard) this.richard.draw(ctx);
         // oclusión: si un sprite opaco de pantalla completa tapa todo, no se dibuja lo que hay debajo en esta capa
         let from = 0;
         if (layer === this.layerBack && cam.name === 'game') for (let i = layer.length - 1; i > 0; i--) { const o = layer[i] as any; if (o.camera === cam.name && o.coversViewport?.(cam)) { from = i; break; } }
@@ -1611,10 +1612,6 @@ export class PlayState implements State {
         }
       }
       cam.end(ctx);
-    }
-    if (this.mode === 'takeover' && this.richard) {
-      ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); ctx.restore();
-      this.richard.draw(ctx);
     }
     if (this.mode === 'pause') this.drawPause(ctx);
     if (this.loadAlpha > 0.01) this.drawLoading(ctx, this.loadAlpha);
