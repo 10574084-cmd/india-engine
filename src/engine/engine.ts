@@ -35,6 +35,7 @@ export class Engine {
   state: State | null = null;
   private last = 0;
   private switching = false;
+  private frameN = 0;
   fps = 0; private fpsAcc = 0; private fpsN = 0;
   /** reescala interna automática (modo Auto): baja la resolución si el juego va lento */
   autoRes = 1; private slowT = 0; private slowN = 0; private autoCool = 3;
@@ -138,6 +139,7 @@ export class Engine {
       try { this.state.update(dt); } catch (e) { console.error(e); this.toast('Error: ' + (e as Error).message, '#ff6666', 6); }
     }
     this.input.endFrame();
+    if (this.prefs.perfFps30 && (this.frameN++ & 1)) return;
     const ctx = this.ctx;
     const k = this.canvas.width / W;
     ctx.setTransform(k, 0, 0, k, 0, 0);

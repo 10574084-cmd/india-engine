@@ -1,5 +1,5 @@
 import { Engine, State, ENGINE_NAME } from '../engine/engine';
-import { Atlas, Camera, Drawable, Sprite, TextObj, W, H, Frame } from '../engine/display';
+import { RenderFlags, Atlas, Camera, Drawable, Sprite, TextObj, W, H, Frame } from '../engine/display';
 import { Conductor } from '../engine/conductor';
 import { TweenManager } from '../engine/tween';
 import { Track } from '../engine/audio';
@@ -288,6 +288,8 @@ export class PlayState implements State {
     this.progress('Preparando scripts…', 0.65);
     // scripts (Lua): se crean antes de montar el stage para que onCreate pueda añadir sprites
     this.scripts = new ScriptHost(this);
+    RenderFlags.noSmoothing = !!this.prefs.perfNoSmoothing; RenderFlags.noFx = !!this.prefs.perfNoFx; RenderFlags.noCamFx = !!this.prefs.perfNoCamFx;
+    if (this.prefs.perfSkipCutscenes) this.seenCutscene = true;
     await this.scripts.loadAll('stage');
 
     // stage nativo (solo si ningún script lo reemplaza)
@@ -616,7 +618,8 @@ export class PlayState implements State {
     this.updateCamera(dt);
     this.updateHud(dt);
 
-    for (const o of [...this.layerBack, ...this.layerFront, ...this.layerHud, ...this.layerOther]) if (!(o instanceof Character) || (o !== this.dad && o !== this.boyfriend && o !== this.gf)) o.update(o instanceof Character ? dt * rate : dt, ...(o instanceof Character ? [this.stepCrochet, rate] as [number, number] : [] as any));
+    const upd = this.prefs.perfStaticBg ? [...this.layerFront, ...this.layerHud, ...this.layerOther] : [...this.layerBack, ...this.layerFront, ...this.layerHud, ...this.layerOther];
+    for (const o of upd) if (!(o instanceof Character) || (o !== this.dad && o !== this.boyfriend && o !== this.gf)) o.update(o instanceof Character ? dt * rate : dt, ...(o instanceof Character ? [this.stepCrochet, rate] as [number, number] : [] as any));
     for (const c of Object.values(this.cams)) c.update(dt);
     this.tweens.update(dt);
     this.updateFx(dt);
@@ -1243,7 +1246,7 @@ export class PlayState implements State {
   }
 
   private async popUpScore(r: Rating, n: Note) {
-    if (this.prefs.hideHud) return;
+    if (this.prefs.hideHud || this.prefs.perfNoRatings) { if (r.splash && this.splashAtlas && !this.prefs.hideHud) this.spawnSplash(n); return; }
     const assets = this.e.assets;
     const pre = this.isPixelStage ? 'pixelUI/' : '', suf = this.isPixelStage ? '-pixel' : '';
     const placement = W * 0.35;
@@ -1289,7 +1292,7 @@ export class PlayState implements State {
   }
 
   private spawnSplash(n: Note) {
-    if (!this.splashAtlas || this.isPixelStage) return;
+    if (!this.splashAtlas || this.isPixelStage || this.prefs.perfNoSplash) return;
     const strum = this.playerStrums[n.noteData];
     const s = new Sprite();
     s.setAtlas(this.splashAtlas);
@@ -1555,7 +1558,13 @@ export class PlayState implements State {
         // oclusión: si un sprite opaco de pantalla completa tapa todo, no se dibuja lo que hay debajo en esta capa
         let from = 0;
         if (layer === this.layerBack && cam.name === 'game') for (let i = layer.length - 1; i > 0; i--) { const o = layer[i] as any; if (o.camera === cam.name && o.coversViewport?.(cam)) { from = i; break; } }
-        for (let i = from; i < layer.length; i++) { const o = layer[i]; if (o.camera === cam.name) o.draw(ctx, cam); }
+        let skip: Set<Drawable> | null = null;
+        if (layer === this.layerBack && cam.name === 'game' && this.prefs.perfSimpleBg) {
+          // fondos apilados de pantalla completa: se dibujan solo el primero y los dos últimos
+          const big = layer.filter((o: any) => o.camera === 'game' && o.atlas && o.width * Math.abs(o.scale?.x ?? 1) >= 1100 && o.height * Math.abs(o.scale?.y ?? 1) >= 600);
+          if (big.length > 3) skip = new Set(big.slice(1, big.length - 2));
+        }
+        for (let i = from; i < layer.length; i++) { const o = layer[i]; if (o.camera === cam.name && !(skip && skip.has(o)) && !(this.prefs.perfHideGf && o === this.gf)) o.draw(ctx, cam); }
         if (layer === this.layerHud && cam.name === 'hud') this.drawNotes(ctx, cam);
         if (layer === this.layerHud && cam.name === 'hud') {
           this.timeBar.draw(ctx, cam); this.timeTxt.draw(ctx, cam);
@@ -1598,6 +1607,7 @@ export class PlayState implements State {
     // colas primero (detrás de las cabezas)
     for (const n of this.notes) {
       if (!n.hasSustain || !n.atlas) continue;
+      if (this.prefs.perfHideOppNotes && !n.mustPress) continue;
       if (this.isPixelStage && this.endsAtlas) {
         const ea = this.endsAtlas, d = n.noteData % 4;
         const pal = ARROW_RGB_PIXEL[d];
@@ -1612,6 +1622,7 @@ export class PlayState implements State {
     for (const n of this.notes) {
       if (n.wasGoodHit || (n.hitByOpponent && !n.mustPress)) continue;
       if (n.missed && n.alpha > 0.3) { n.alpha = 0.3; }
+      if (this.prefs.perfHideOppNotes && !n.mustPress) continue;
       n.draw(ctx, cam);
     }
   }

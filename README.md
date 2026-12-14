@@ -145,3 +145,6 @@ Options → **Swap Sides** intercambia los lados: tus teclas tocan las notas que
 - **Auto Resolution** (Options, activado por defecto): si el promedio de fotogramas supera ~26 ms, baja la resolución interna del canvas en pasos (×0.8 hasta 0.5) para mantener los FPS; no sube sola. Apágalo para la máxima nitidez.
 - **Oclusión de fondos**: si un sprite opaco de pantalla completa tapa todo lo que ve la cámara, no se dibuja lo que hay debajo en esa capa.
 - Song342: ~30 fps → ~60 fps en la prueba (7 capas de 1920×1080 apiladas son lo más pesado).
+
+### Opciones de rendimiento (Options)
+Modo Rendimiento (activa todas) · Resolución baja 50 % · Auto Resolution · Sin splashes · Sin popups de rating/combo · Ocultar notas del oponente · Ocultar a GF · Fondos simples (solo 1ª y 2 últimas capas grandes) · Fondos estáticos · Sin suavizado · Limitar dibujo a 30 FPS · Sin efectos/shaders de sprite · Sin shake/flash de cámara · Sin scripts de canción · Saltar cutscenes.

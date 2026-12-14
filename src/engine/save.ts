@@ -17,6 +17,19 @@ export interface Prefs {
   swapSides: boolean;
   /** calidad de render: auto baja la resolución interna si va lento */
   renderQuality: 'auto' | 'high' | 'medium' | 'low';
+  perfNoSplash: boolean;
+  perfNoRatings: boolean;
+  perfHideOppNotes: boolean;
+  perfHideGf: boolean;
+  perfSimpleBg: boolean;
+  perfStaticBg: boolean;
+  perfNoSmoothing: boolean;
+  perfFps30: boolean;
+  perfNoFx: boolean;
+  perfNoCamFx: boolean;
+  perfNoSongScripts: boolean;
+  perfSkipCutscenes: boolean;
+
   freeplayCharacterControls: boolean;
   freeplayHeyKey: string;
   /** permite abrir el chart editor con 7 (Freeplay y durante la canción) */
@@ -29,7 +42,7 @@ export const defaultPrefs = (): Prefs => ({
   noteOffset: 0, ratingOffset: 0, sickWindow: 45, goodWindow: 90, badWindow: 135,
   hideHud: false, timeBarType: 'Time Left', camZooms: true, scoreZoom: true, healthBarAlpha: 1,
   antialiasing: true, lowQuality: false, hitsoundVolume: 0, volume: 1, flashing: true, comboStacking: true, botplay: false,
-  scrollSpeed: 0, practice: false, healthGain: 1, healthLoss: 1, scripts: {}, sserafimBf: false, disabledMods: [], fixMirroredCharts: true, swapSides: false, renderQuality: 'auto',
+  scrollSpeed: 0, practice: false, healthGain: 1, healthLoss: 1, scripts: {}, sserafimBf: false, disabledMods: [], fixMirroredCharts: true, swapSides: false, renderQuality: 'auto', perfNoSplash: false, perfNoRatings: false, perfHideOppNotes: false, perfHideGf: false, perfSimpleBg: false, perfStaticBg: false, perfNoSmoothing: false, perfFps30: false, perfNoFx: false, perfNoCamFx: false, perfNoSongScripts: false, perfSkipCutscenes: false,
   freeplayCharacterControls: false, freeplayHeyKey: 'Space', chartEditor: false,
   keys: {
     left: ['KeyA', 'ArrowLeft'], down: ['KeyS', 'ArrowDown'], up: ['KeyW', 'ArrowUp'], right: ['KeyD', 'ArrowRight'],
