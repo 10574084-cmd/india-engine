@@ -148,3 +148,6 @@ Options → **Swap Sides** intercambia los lados: tus teclas tocan las notas que
 
 ### Opciones de rendimiento (Options)
 Modo Rendimiento (activa todas) · Resolución baja 50 % · Auto Resolution · Sin splashes · Sin popups de rating/combo · Ocultar notas del oponente · Ocultar a GF · Fondos simples (solo 1ª y 2 últimas capas grandes) · Fondos estáticos · Sin suavizado · Limitar dibujo a 30 FPS · Sin efectos/shaders de sprite · Sin shake/flash de cámara · Sin scripts de canción · Saltar cutscenes.
+
+## Richard Takeover (Opciones)
+Con la opción activada, cada segundo hay un 3 % de probabilidad de que Richard aparezca bailando (video `public/richard/richard.mp4`, con chroma key verde) y pause la canción. Al terminar el baile la canción continúa desde el mismo punto. Solo ocurre entre los 6 s y los últimos 8 s, con 25 s de enfriamiento.

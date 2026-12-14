@@ -192,6 +192,8 @@ export class MenuState implements State {
         get: () => !!p.swapSides, set: () => { p.swapSides = !p.swapSides; } },
       { name: 'Fix Mirrored Charts', toggle: true, desc: 'Si un chart pone casi todas las notas en tu lado, las secciones del oponente pasan a ser del oponente.',
         get: () => p.fixMirroredCharts !== false, set: () => { p.fixMirroredCharts = p.fixMirroredCharts === false; } },
+      { name: 'Richard Takeover', toggle: true, desc: 'Cada segundo hay una probabilidad (3 %) de que Richard aparezca y baile, interrumpiendo la canción. Al terminar, sigue donde iba.',
+        get: () => !!p.richardTakeover, set: () => { p.richardTakeover = !p.richardTakeover; } },
       { name: 'Chart Editor', toggle: true, desc: 'Pulsa 7 en Freeplay o durante una canción para abrir el chart editor.',
         get: () => !!p.chartEditor, set: () => { p.chartEditor = !p.chartEditor; } },
       { name: 'Controls', desc: 'Cambia las teclas de las cuatro direcciones y la animación Hey.', get: () => true, set: () => { this.screen = 'controls'; this.controlsSel = 0; this.controlCapture = null; } },

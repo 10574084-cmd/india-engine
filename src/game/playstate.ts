@@ -1,4 +1,5 @@
 import { Engine, State, ENGINE_NAME } from '../engine/engine';
+import { RichardTakeover } from './richard';
 import { RenderFlags, Atlas, Camera, Drawable, Sprite, TextObj, W, H, Frame } from '../engine/display';
 import { Conductor } from '../engine/conductor';
 import { TweenManager } from '../engine/tween';
@@ -122,7 +123,10 @@ export class PlayState implements State {
   practiceMode = false;
   healthGain = 1; healthLoss = 1;
   paused = false;
-  mode: 'load' | 'play' | 'pause' | 'dead' = 'load';
+  mode: 'load' | 'play' | 'pause' | 'dead' | 'takeover' = 'load';
+  /** Richard Takeover (opción): probabilidad por segundo de que el video interrumpa la canción */
+  private richard: RichardTakeover | null = null; private richardAcc = 0; private richardCool = 0;
+  static readonly RICHARD_CHANCE = 0.03;
   generatedMusic = false;
   inCutscene = false;
   seenCutscene = false;
@@ -576,6 +580,7 @@ export class PlayState implements State {
     if (this.mode !== 'load' && this.loadShown > 0.97 && this.loadAlpha > 0) this.loadAlpha = Math.max(0, this.loadAlpha - dt * 2.5);
     if (this.mode === 'load') return;
     if (this.mode === 'pause') { this.updatePause(); return; }
+    if (this.mode === 'takeover') { this.updateRichard(dt); return; }
     if (this.mode === 'dead') { this.updateDead(dt); return; }
     this.updateCutscene(dt);
     if (this.sub && this.sub.pause) { this.updateSubPaused(dt); return; }
@@ -623,6 +628,16 @@ export class PlayState implements State {
     for (const c of Object.values(this.cams)) c.update(dt);
     this.tweens.update(dt);
     this.updateFx(dt);
+
+    // Richard Takeover: cada segundo hay una probabilidad de que interrumpa
+    if (this.prefs.richardTakeover && this.mode === 'play') {
+      this.richardCool -= dt; this.richardAcc += dt;
+      if (this.richardAcc >= 1) {
+        this.richardAcc -= 1;
+        if (this.richardCool <= 0 && !this.endingSong && !this.sub && !this.inCutscene && this.startedCountdown
+          && this.cond.songPosition > 6000 && this.cond.songPosition < this.songLength - 8000 && Math.random() < PlayState.RICHARD_CHANCE) this.startRichard();
+      }
+    }
 
     // fin de canción
     if (!this.startingSong && !this.endingSong && this.cond.songPosition >= this.songLength - 50 && this.songLength > 0) this.endSong();
@@ -1354,6 +1369,28 @@ export class PlayState implements State {
     this.tweens.setPaused(false);
     this.scripts.call('onResume');
   }
+  private startRichard() {
+    if (this.mode !== 'play') return;
+    this.mode = 'takeover'; this.paused = true;
+    this.pausedPos = this.cond.songPosition;
+    this.inst?.stop(); this.vocals?.stop(); this.opponentVocals?.stop();
+    this.tweens.setPaused(true);
+    this.richard = new RichardTakeover(this.e);
+  }
+  private updateRichard(dt: number) {
+    const r = this.richard; if (!r) { this.endRichard(); return; }
+    r.update(dt);
+    if (r.done) this.endRichard();
+  }
+  private endRichard() {
+    this.richard?.destroy(); this.richard = null; this.richardCool = 25; this.richardAcc = 0;
+    // reanuda la canción exactamente donde se interrumpió
+    this.mode = 'play'; this.paused = false;
+    this.audioAnchor = this.e.audio.ctx.currentTime - this.pausedPos / 1000 / this.playbackRate;
+    this.scheduleAudio(this.pausedPos >= 0 ? this.pausedPos : 0);
+    this.tweens.setPaused(false);
+  }
+
   private updatePause() {
     const inp = this.e.input;
     if (inp.justPressed('uiUp')) this.pauseSel = (this.pauseSel + 2) % 3;
@@ -1574,6 +1611,10 @@ export class PlayState implements State {
         }
       }
       cam.end(ctx);
+    }
+    if (this.mode === 'takeover' && this.richard) {
+      ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); ctx.restore();
+      this.richard.draw(ctx);
     }
     if (this.mode === 'pause') this.drawPause(ctx);
     if (this.loadAlpha > 0.01) this.drawLoading(ctx, this.loadAlpha);
