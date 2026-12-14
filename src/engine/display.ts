@@ -21,6 +21,9 @@ export interface Frame {
 
 export type Src = ImageBitmap | HTMLImageElement | HTMLCanvasElement | OffscreenCanvas;
 
+/** Ajustes de rendimiento leídos al dibujar (los fija PlayState/Engine desde las opciones). */
+export const RenderFlags = { noSmoothing: false, noFx: false, noCamFx: false };
+
 export class Atlas {
   frames: Frame[] = [];
   private tintCache = new Map<number, HTMLCanvasElement>();
@@ -216,7 +219,7 @@ export class Camera {
     if (this.angle) ctx.rotate(this.angle * Math.PI / 180);
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-W / 2, -H / 2);
-    if (this.shakeT > 0) {
+    if (this.shakeT > 0 && !RenderFlags.noCamFx) {
       ctx.translate((Math.random() * 2 - 1) * this.shakeI * W, (Math.random() * 2 - 1) * this.shakeI * H);
     }
   }
@@ -224,7 +227,7 @@ export class Camera {
     ctx.restore();
     ctx.save();
     ctx.beginPath(); ctx.rect(this.x, this.y, W, H); ctx.clip();
-    if (this.flashT > 0) {
+    if (this.flashT > 0 && !RenderFlags.noCamFx) {
       ctx.globalAlpha = Math.max(0, this.flashT / this.flashDur);
       ctx.fillStyle = rgb(this.flashColor); ctx.fillRect(this.x, this.y, W, H);
     }
@@ -485,12 +488,12 @@ export class Sprite implements Drawable {
     ctx.save();
     ctx.globalAlpha = Math.min(1, Math.max(0, this.alpha)) * cam.alpha;
     if (this.blend) ctx.globalCompositeOperation = BLEND[this.blend.toLowerCase()] ?? 'source-over';
-    ctx.imageSmoothingEnabled = this.antialiasing;
+    ctx.imageSmoothingEnabled = this.antialiasing && !RenderFlags.noSmoothing;
     ctx.translate(px + this.origin.x, py + this.origin.y);
     if (this.angle) ctx.rotate(this.angle * Math.PI / 180);
     ctx.scale(this.scale.x * (this.flipX ? -1 : 1), this.scale.y * (this.flipY ? -1 : 1));
     const src = f.img ?? this.srcOverride ?? this.atlas.tinted(this.color);
-    if (this.fx) ctx.drawImage(fxFrame(this.fx, src as any, f.x, f.y, f.w, f.h), -this.origin.x - f.fx, -this.origin.y - f.fy);
+    if (this.fx && !RenderFlags.noFx) ctx.drawImage(fxFrame(this.fx, src as any, f.x, f.y, f.w, f.h), -this.origin.x - f.fx, -this.origin.y - f.fy);
     else ctx.drawImage(src as any, f.x, f.y, f.w, f.h, -this.origin.x - f.fx, -this.origin.y - f.fy, f.w, f.h);
     ctx.restore();
   }

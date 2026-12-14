@@ -97,6 +97,7 @@ export class ScriptHost {
   /** fase 'stage': solo el script del stage (antes de crear personajes); fase 'rest': el resto (después de crear personajes) */
   async loadAll(phase: 'stage' | 'rest' = 'rest') {
     const ps = this.ps, a = ps.e.assets;
+    if (phase === 'rest' && ps.prefs.perfNoSongScripts) return; // modo rendimiento: sin scripts de canción/eventos
     const firstLua = this.scripts.length, firstHx = this.hxScripts.length;
     // archivos guardados con saveFile() en sesiones anteriores
     try {

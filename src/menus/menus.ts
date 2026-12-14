@@ -151,6 +151,12 @@ export class MenuState implements State {
     ];
   }
 
+  private readonly perfKeys = ['perfNoSplash', 'perfNoRatings', 'perfHideOppNotes', 'perfHideGf', 'perfSimpleBg', 'perfStaticBg', 'perfNoSmoothing', 'perfFps30', 'perfNoFx', 'perfNoCamFx', 'perfNoSongScripts', 'perfSkipCutscenes'];
+  private setPerfMode(on: boolean) {
+    const p = this.e.prefs as any;
+    for (const k of this.perfKeys) p[k] = on;
+    p.renderQuality = on ? 'low' : 'auto'; this.e.resize();
+  }
   private get options() {
     const p = this.e.prefs;
     return [
@@ -163,6 +169,22 @@ export class MenuState implements State {
       { name: 'Low Quality', get: () => p.lowQuality, set: () => { p.lowQuality = !p.lowQuality; } },
       { name: 'Auto Resolution', toggle: true, desc: 'Si el juego va lento, baja sola la resolución interna para mantener los FPS (apágalo para la máxima nitidez).',
         get: () => (p.renderQuality ?? 'auto') === 'auto', set: () => { p.renderQuality = (p.renderQuality ?? 'auto') === 'auto' ? 'high' : 'auto'; this.e.resize(); } },
+      { name: 'Modo Rendimiento - todo', toggle: true, desc: 'Activa de golpe todas las opciones de rendimiento de abajo y la resolución al 50 %. Vuelve a pulsarlo para desactivarlas.',
+        get: () => this.perfKeys.every(k => !!(p as any)[k]) && p.renderQuality === 'low', set: () => this.setPerfMode(!(this.perfKeys.every(k => !!(p as any)[k]) && p.renderQuality === 'low')) },
+      { name: 'Resolución baja 50%', toggle: true, desc: 'Dibuja a la mitad de resolución y la escala: el cambio que más FPS da en equipos lentos.',
+        get: () => p.renderQuality === 'low', set: () => { p.renderQuality = p.renderQuality === 'low' ? 'auto' : 'low'; this.e.resize(); } },
+      { name: 'Sin splashes de nota', toggle: true, desc: 'No dibuja los splashes al acertar notas Sick.', get: () => !!p.perfNoSplash, set: () => { p.perfNoSplash = !p.perfNoSplash; } },
+      { name: 'Sin popups de rating/combo', toggle: true, desc: 'No crea los sprites de Sick/Good/combo (menos objetos por nota).', get: () => !!p.perfNoRatings, set: () => { p.perfNoRatings = !p.perfNoRatings; } },
+      { name: 'Ocultar notas del oponente', toggle: true, desc: 'No dibuja las notas del oponente (siguen contando y suenan igual). Muy útil en charts con spam.', get: () => !!p.perfHideOppNotes, set: () => { p.perfHideOppNotes = !p.perfHideOppNotes; } },
+      { name: 'Ocultar a GF', toggle: true, desc: 'No dibuja a Girlfriend.', get: () => !!p.perfHideGf, set: () => { p.perfHideGf = !p.perfHideGf; } },
+      { name: 'Fondos simples', toggle: true, desc: 'Con fondos de muchas capas de pantalla completa, dibuja solo la de abajo y las dos de arriba.', get: () => !!p.perfSimpleBg, set: () => { p.perfSimpleBg = !p.perfSimpleBg; } },
+      { name: 'Fondos estáticos', toggle: true, desc: 'No anima los sprites del fondo (menos trabajo por fotograma).', get: () => !!p.perfStaticBg, set: () => { p.perfStaticBg = !p.perfStaticBg; } },
+      { name: 'Sin suavizado - antialiasing', toggle: true, desc: 'Dibuja las imágenes sin suavizar: más rápido, algo más pixelado.', get: () => !!p.perfNoSmoothing, set: () => { p.perfNoSmoothing = !p.perfNoSmoothing; } },
+      { name: 'Limitar dibujo a 30 FPS', toggle: true, desc: 'La lógica sigue a tope, pero se dibuja un fotograma de cada dos: la mitad de trabajo gráfico.', get: () => !!p.perfFps30, set: () => { p.perfFps30 = !p.perfFps30; } },
+      { name: 'Sin efectos/shaders de sprite', toggle: true, desc: 'Ignora los efectos de píxel por sprite que usan algunos mods (son muy costosos).', get: () => !!p.perfNoFx, set: () => { p.perfNoFx = !p.perfNoFx; } },
+      { name: 'Sin sacudidas ni flashes de cámara', toggle: true, desc: 'No aplica camera shake ni flash.', get: () => !!p.perfNoCamFx, set: () => { p.perfNoCamFx = !p.perfNoCamFx; } },
+      { name: 'Sin scripts de canción', toggle: true, desc: 'No carga los scripts Lua/HScript de la canción ni de eventos (el stage sí). Algunos mods dejarán de hacer sus efectos.', get: () => !!p.perfNoSongScripts, set: () => { p.perfNoSongScripts = !p.perfNoSongScripts; } },
+      { name: 'Saltar cutscenes', toggle: true, desc: 'Entra directo a la canción, sin videos ni diálogos de inicio.', get: () => !!p.perfSkipCutscenes, set: () => { p.perfSkipCutscenes = !p.perfSkipCutscenes; } },
       { name: 'Botplay', get: () => p.botplay, set: () => { p.botplay = !p.botplay; } },
       { name: 'Freeplay Character Controls', toggle: true, desc: 'Flechas/WASD hacen cantar a BF sin notas; SPACE reproduce Hey! si existe.',
         get: () => p.freeplayCharacterControls, set: () => { p.freeplayCharacterControls = !p.freeplayCharacterControls; } },
