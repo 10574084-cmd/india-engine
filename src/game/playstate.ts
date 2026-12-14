@@ -461,6 +461,7 @@ export class PlayState implements State {
         const data = ((rawData % 4) + 4) % 4;
         let must = sec.mustHitSection;
         if (rawData > 3) must = !must;
+        if (this.prefs.swapSides) must = !must;
         const n = new Note();
         n.noteData = data; n.strumTime = time + off; n.mustPress = must;
         n.sustainLength = Math.max(0, +sn[2] || 0);
@@ -688,7 +689,7 @@ export class PlayState implements State {
       this.scripts.call('onMoveCamera', ['gf']);
       return;
     }
-    const isDad = s.mustHitSection !== true;
+    const isDad = (s.mustHitSection !== true) !== !!this.prefs.swapSides;
     this.moveCamera(isDad);
     this.scripts.call('onMoveCamera', [isDad ? 'dad' : 'boyfriend']);
   }
@@ -1551,7 +1552,10 @@ export class PlayState implements State {
     for (const cam of [this.cams.game, this.cams.hud, this.cams.other]) {
       cam.begin(ctx);
       for (const layer of order) {
-        for (const o of layer) if (o.camera === cam.name) o.draw(ctx, cam);
+        // oclusión: si un sprite opaco de pantalla completa tapa todo, no se dibuja lo que hay debajo en esta capa
+        let from = 0;
+        if (layer === this.layerBack && cam.name === 'game') for (let i = layer.length - 1; i > 0; i--) { const o = layer[i] as any; if (o.camera === cam.name && o.coversViewport?.(cam)) { from = i; break; } }
+        for (let i = from; i < layer.length; i++) { const o = layer[i]; if (o.camera === cam.name) o.draw(ctx, cam); }
         if (layer === this.layerHud && cam.name === 'hud') this.drawNotes(ctx, cam);
         if (layer === this.layerHud && cam.name === 'hud') {
           this.timeBar.draw(ctx, cam); this.timeTxt.draw(ctx, cam);

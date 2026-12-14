@@ -36,6 +36,13 @@ export class Engine {
   private last = 0;
   private switching = false;
   fps = 0; private fpsAcc = 0; private fpsN = 0;
+  /** reescala interna automática (modo Auto): baja la resolución si el juego va lento */
+  autoRes = 1; private slowT = 0; private slowN = 0; private autoCool = 3;
+  resize: () => void = () => {};
+  private resMult() {
+    const q = this.prefs.renderQuality ?? 'auto';
+    return q === 'high' ? 1 : q === 'medium' ? 0.75 : q === 'low' ? 0.5 : this.autoRes;
+  }
   /** mensajes flotantes (errores de Lua, avisos) */
   toasts: { text: string; t: number; color: string }[] = [];
 
@@ -50,8 +57,8 @@ export class Engine {
     this.assets.skinSserafim = this.prefs.sserafimBf;
     this.vfs.disabled = new Set(this.prefs.disabledMods ?? []);
     this.input.onRawKey = (code, down, ev) => { if (down) this.state?.keyDown?.(code, ev); };
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resize = this.resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.resMult();
       const aw = window.innerWidth, ah = window.innerHeight;
       const s = Math.min(aw / W, ah / H);
       const cw = Math.floor(W * s), ch = Math.floor(H * s);
@@ -108,6 +115,14 @@ export class Engine {
       const dt = Math.min(0.1, (now - this.last) / 1000);
       this.last = now;
       this.fpsAcc += dt; this.fpsN++;
+      if ((this.prefs.renderQuality ?? 'auto') === 'auto' && this.autoRes > 0.5 && !document.hidden) {
+        this.autoCool -= dt;
+        if (dt < 0.1) { this.slowT += dt; this.slowN++; }
+        if (this.slowN >= 90) {
+          const avg = this.slowT / this.slowN; this.slowT = 0; this.slowN = 0;
+          if (avg > 0.026 && this.autoCool <= 0) { this.autoRes = Math.max(0.5, +(this.autoRes * 0.8).toFixed(2)); this.autoCool = 3; this.resize(); }
+        }
+      }
       if (this.fpsAcc >= 0.5) { this.fps = Math.round(this.fpsN / this.fpsAcc); this.fpsAcc = 0; this.fpsN = 0; }
       this.tick(dt);
       requestAnimationFrame(loop);
