@@ -1322,7 +1322,7 @@ export class PlayState implements State {
     s.scale.x = s.scale.y = 1;
     s.x = strum.x + strum.width / 2 - s.frameWidth / 2; s.y = strum.y + strum.height / 2 - s.frameHeight / 2;
     s.onAnimFinish = () => { this.layerHud = this.layerHud.filter(o => o !== s); };
-    this.layerHud.push(s);
+    (s as any).isSplash = true; this.layerHud.push(s);
   }
 
   // ====================================================================== HUD por frame
@@ -1377,14 +1377,23 @@ export class PlayState implements State {
     this.tweens.setPaused(true);
     this.richard = new RichardTakeover(this.e);
   }
+  private richardBlack = 0;
   private updateRichard(dt: number) {
-    const r = this.richard; if (!r) { this.endRichard(); return; }
-    r.update(dt);
-    if (r.done) this.endRichard();
+    const r = this.richard;
+    if (r) {
+      r.update(dt);
+      if (r.done) this.endRichard();
+      return;
+    }
+    // el baile terminó: pantalla negra y congelada un momento, y luego se salta la canción
+    this.richardBlack -= dt;
+    if (this.richardBlack <= 0) this.finishRichard();
   }
   private endRichard() {
-    this.richard?.destroy(); this.richard = null; this.richardCool = 25; this.richardAcc = 0;
-    // después del baile la canción se salta (termina)
+    this.richard?.destroy(); this.richard = null; this.richardBlack = 1.6;
+  }
+  private finishRichard() {
+    this.richardCool = 25; this.richardAcc = 0;
     this.mode = 'play'; this.paused = false;
     this.tweens.setPaused(false);
     this.endSong();
@@ -1592,7 +1601,7 @@ export class PlayState implements State {
       cam.begin(ctx);
       for (const layer of order) {
         // Richard Takeover: en el fondo, detrás de los personajes
-        if (layer === this.layerChars && cam.name === 'game' && this.mode === 'takeover' && this.richard) this.richard.draw(ctx);
+        let richardDrawn = !(layer === this.layerChars && cam.name === 'game' && this.mode === 'takeover' && this.richard);
         // oclusión: si un sprite opaco de pantalla completa tapa todo, no se dibuja lo que hay debajo en esta capa
         let from = 0;
         if (layer === this.layerBack && cam.name === 'game') for (let i = layer.length - 1; i > 0; i--) { const o = layer[i] as any; if (o.camera === cam.name && o.coversViewport?.(cam)) { from = i; break; } }
@@ -1602,8 +1611,9 @@ export class PlayState implements State {
           const big = layer.filter((o: any) => o.camera === 'game' && o.atlas && o.width * Math.abs(o.scale?.x ?? 1) >= 1100 && o.height * Math.abs(o.scale?.y ?? 1) >= 600);
           if (big.length > 3) skip = new Set(big.slice(1, big.length - 2));
         }
-        for (let i = from; i < layer.length; i++) { const o = layer[i]; if (o.camera === cam.name && !(skip && skip.has(o)) && !(this.prefs.perfHideGf && o === this.gf)) o.draw(ctx, cam); }
-        if (layer === this.layerHud && cam.name === 'hud') this.drawNotes(ctx, cam);
+        for (let i = from; i < layer.length; i++) { const o = layer[i]; if (!richardDrawn && o !== this.gf) { richardDrawn = true; this.richard!.draw(ctx); } if (o.camera === cam.name && !(skip && skip.has(o)) && !(this.mode === 'takeover' && (layer === this.layerHud || layer === this.layerOther) && (this.playerStrums as Drawable[]).concat(this.opponentStrums as Drawable[], this.splashes as Drawable[]).includes(o) || (o as any).isSplash) && !(this.prefs.perfHideGf && o === this.gf)) o.draw(ctx, cam); }
+        if (!richardDrawn) this.richard!.draw(ctx);
+        if (layer === this.layerHud && cam.name === 'hud' && this.mode !== 'takeover') this.drawNotes(ctx, cam);
         if (layer === this.layerHud && cam.name === 'hud') {
           this.timeBar.draw(ctx, cam); this.timeTxt.draw(ctx, cam);
           this.healthBar.draw(ctx, cam);
@@ -1613,6 +1623,7 @@ export class PlayState implements State {
       }
       cam.end(ctx);
     }
+    if (this.mode === 'takeover' && !this.richard) { ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     if (this.mode === 'pause') this.drawPause(ctx);
     if (this.loadAlpha > 0.01) this.drawLoading(ctx, this.loadAlpha);
   }

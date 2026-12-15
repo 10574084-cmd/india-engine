@@ -56,10 +56,16 @@ export class RichardTakeover {
     g.putImageData(img, 0, 0);
   }
 
+  /** más grande (x1.3), con los pies anclados abajo; entra y sale con fundido para que no se note el corte del video */
   draw(ctx: CanvasRenderingContext2D) {
     if (!this.ready || this.lastT < 0) return;
-    const a = Math.min(1, this.t / 0.25);
-    ctx.save(); ctx.globalAlpha = a; ctx.drawImage(this.cv, 0, 0, W, H); ctx.restore();
+    const v = this.video, left = v.duration ? v.duration - v.currentTime : 1;
+    const a = Math.min(1, this.t / 0.3, Math.max(0, left / 0.3));
+    const S = 1.3;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.translate(W / 2, H - 20); ctx.scale(S, S);
+    ctx.drawImage(this.cv, -W / 2, -600, W, H);
+    ctx.restore();
   }
 
   destroy() {
