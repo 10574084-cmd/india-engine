@@ -1602,9 +1602,11 @@ export class PlayState implements State {
           const big = layer.filter((o: any) => o.camera === 'game' && o.atlas && o.width * Math.abs(o.scale?.x ?? 1) >= 1100 && o.height * Math.abs(o.scale?.y ?? 1) >= 600);
           if (big.length > 3) skip = new Set(big.slice(1, big.length - 2));
         }
-        for (let i = from; i < layer.length; i++) { const o = layer[i]; if (!richardDrawn && o !== this.gf) { richardDrawn = true; this.richard!.draw(ctx); } if (o.camera === cam.name && !(skip && skip.has(o)) && !(this.prefs.perfHideGf && o === this.gf)) o.draw(ctx, cam); }
+        const rBlack = this.mode === 'takeover' && !!this.richard && layer === this.layerBack && cam.name === 'game';
+        if (rBlack) { ctx.fillStyle = '#000'; ctx.fillRect(-W, -H, W * 3, H * 3); }
+        for (let i = rBlack ? layer.length : from; i < layer.length; i++) { const o = layer[i]; if (!richardDrawn && o !== this.gf) { richardDrawn = true; this.richard!.draw(ctx); } if (o.camera === cam.name && !(skip && skip.has(o)) && !(this.mode === 'takeover' && layer === this.layerHud && (this.playerStrums as Drawable[]).concat(this.opponentStrums as Drawable[], this.splashes as Drawable[]).includes(o)) && !(this.prefs.perfHideGf && o === this.gf)) o.draw(ctx, cam); }
         if (!richardDrawn) this.richard!.draw(ctx);
-        if (layer === this.layerHud && cam.name === 'hud') this.drawNotes(ctx, cam);
+        if (layer === this.layerHud && cam.name === 'hud' && this.mode !== 'takeover') this.drawNotes(ctx, cam);
         if (layer === this.layerHud && cam.name === 'hud') {
           this.timeBar.draw(ctx, cam); this.timeTxt.draw(ctx, cam);
           this.healthBar.draw(ctx, cam);
