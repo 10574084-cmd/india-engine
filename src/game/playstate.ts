@@ -1592,7 +1592,7 @@ export class PlayState implements State {
       cam.begin(ctx);
       for (const layer of order) {
         // Richard Takeover: en el fondo, detrás de los personajes
-        if (layer === this.layerChars && cam.name === 'game' && this.mode === 'takeover' && this.richard) this.richard.draw(ctx);
+        let richardDrawn = !(layer === this.layerChars && cam.name === 'game' && this.mode === 'takeover' && this.richard);
         // oclusión: si un sprite opaco de pantalla completa tapa todo, no se dibuja lo que hay debajo en esta capa
         let from = 0;
         if (layer === this.layerBack && cam.name === 'game') for (let i = layer.length - 1; i > 0; i--) { const o = layer[i] as any; if (o.camera === cam.name && o.coversViewport?.(cam)) { from = i; break; } }
@@ -1602,7 +1602,8 @@ export class PlayState implements State {
           const big = layer.filter((o: any) => o.camera === 'game' && o.atlas && o.width * Math.abs(o.scale?.x ?? 1) >= 1100 && o.height * Math.abs(o.scale?.y ?? 1) >= 600);
           if (big.length > 3) skip = new Set(big.slice(1, big.length - 2));
         }
-        for (let i = from; i < layer.length; i++) { const o = layer[i]; if (o.camera === cam.name && !(skip && skip.has(o)) && !(this.prefs.perfHideGf && o === this.gf)) o.draw(ctx, cam); }
+        for (let i = from; i < layer.length; i++) { const o = layer[i]; if (!richardDrawn && o !== this.gf) { richardDrawn = true; this.richard!.draw(ctx); } if (o.camera === cam.name && !(skip && skip.has(o)) && !(this.prefs.perfHideGf && o === this.gf)) o.draw(ctx, cam); }
+        if (!richardDrawn) this.richard!.draw(ctx);
         if (layer === this.layerHud && cam.name === 'hud') this.drawNotes(ctx, cam);
         if (layer === this.layerHud && cam.name === 'hud') {
           this.timeBar.draw(ctx, cam); this.timeTxt.draw(ctx, cam);
