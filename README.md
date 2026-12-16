@@ -152,8 +152,9 @@ Modo Rendimiento (activa todas) · Resolución baja 50 % · Auto Resolution · S
 ## Richard Takeover (Opciones)
 Con la opción activada, cada segundo hay un 3 % de probabilidad de que Richard aparezca bailando (video `public/richard/richard.mp4`, con chroma key verde) y pause la canción. Aparece en el fondo, detrás de los personajes, sin oscurecer la pantalla. Al terminar el baile la canción se salta (termina). Solo ocurre entre los 6 s y los últimos 8 s, con 25 s de enfriamiento.
 
-## Song342: finales (Good Ending / Bad Ending)
+## Song342: finales (Good Ending / Bad Ending), opción "Ending for Mod36"
 El pack de Song342 trae dos dificultades extra para la misma canción (se eligen en Freeplay):
 - **Good Ending**: no era Javier, era Sonnet.exe (aparece su silueta original).
 - **Bad Ending**: siempre fue Javier; flash rojo, "JAVIER" y la canción termina (en Psych además cierra el juego).
 La dificultad `36` (normal) no cambia. El script es `scripts/song342Endings.lua` dentro del pack.
+Los finales solo aparecen en Freeplay si activas **Ending for Mod36** en Options.
