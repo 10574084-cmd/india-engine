@@ -33,6 +33,7 @@ export async function discoverSongs(e: Engine): Promise<SongEntry[]> {
       try {
         const j = await v.json<any>(p);
         if (!j.songs || j.hideFreeplay) continue;
+        if (j.requiresPref && !(e.prefs as any)[j.requiresPref]) continue; // semanas opcionales (p. ej. finales de Mod36)
         const diffs = String(j.difficulties || 'Easy, Normal, Hard').split(',').map((s: string) => s.trim()).filter(Boolean);
         for (const s of j.songs) {
           const c = s[2] ?? [146, 113, 253];
@@ -194,6 +195,8 @@ export class MenuState implements State {
         get: () => p.fixMirroredCharts !== false, set: () => { p.fixMirroredCharts = p.fixMirroredCharts === false; } },
       { name: 'Richard Takeover', toggle: true, desc: 'Cada segundo hay una probabilidad (3 %) de que Richard aparezca y baile, interrumpiendo la canción. Al terminar, sigue donde iba.',
         get: () => !!p.richardTakeover, set: () => { p.richardTakeover = !p.richardTakeover; } },
+      { name: 'Ending for Mod36', toggle: true, desc: 'Añade a Freeplay las versiones Good Ending y Bad Ending de Song342 (requiere instalar Song342 en Mods).',
+        get: () => !!p.mod36Endings, set: () => { p.mod36Endings = !p.mod36Endings; this.reload(); } },
       { name: 'Chart Editor', toggle: true, desc: 'Pulsa 7 en Freeplay o durante una canción para abrir el chart editor.',
         get: () => !!p.chartEditor, set: () => { p.chartEditor = !p.chartEditor; } },
       { name: 'Controls', desc: 'Cambia las teclas de las cuatro direcciones y la animación Hey.', get: () => true, set: () => { this.screen = 'controls'; this.controlsSel = 0; this.controlCapture = null; } },
