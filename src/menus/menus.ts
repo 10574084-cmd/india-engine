@@ -197,6 +197,8 @@ export class MenuState implements State {
         get: () => !!p.richardTakeover, set: () => { p.richardTakeover = !p.richardTakeover; } },
       { name: 'Ending for Mod36', toggle: true, desc: 'Añade a Freeplay las versiones Good Ending y Bad Ending de Song342 (requiere instalar Song342 en Mods).',
         get: () => !!p.mod36Endings, set: () => { p.mod36Endings = !p.mod36Endings; this.reload(); } },
+      { name: 'Impossible Mode', toggle: true, desc: 'Todas las canciones con charts muy difíciles (muchas notas extra, streams y saltos) y screen shake aleatorio. Tiene su propio récord.',
+        get: () => !!p.impossibleMode, set: () => { p.impossibleMode = !p.impossibleMode; } },
       { name: 'Chart Editor', toggle: true, desc: 'Pulsa 7 en Freeplay o durante una canción para abrir el chart editor.',
         get: () => !!p.chartEditor, set: () => { p.chartEditor = !p.chartEditor; } },
       { name: 'Controls', desc: 'Cambia las teclas de las cuatro direcciones y la animación Hey.', get: () => true, set: () => { this.screen = 'controls'; this.controlsSel = 0; this.controlCapture = null; } },
