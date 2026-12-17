@@ -6,7 +6,7 @@ import { TweenManager } from '../engine/tween';
 import { Track } from '../engine/audio';
 import { formatSongPath } from '../engine/assets';
 import { saveScore } from '../engine/save';
-import { SwagSong, loadChart, stageForSong, chartStats, fixMirroredSections, makeImpossible } from './chart';
+import { SwagSong, loadChart, stageForSong, chartStats, fixMirroredSections, makeImpossible, makeDoubleNotes } from './chart';
 import { Character, preloadCharacter, clearCharCache } from './character';
 import {
   Note, StrumNote, SWAG_WIDTH, COL_ARRAY, SING_ANIMS, DEFAULT_NOTE_SKIN, ARROW_RGB, ARROW_RGB_PIXEL,
@@ -204,6 +204,7 @@ export class PlayState implements State {
       if (moved) { console.info('[chart] secciones del oponente corregidas:', moved, 'notas'); this.e.toast(`Chart corregido: ${moved} notas pasaron al oponente (se puede apagar en Options)`, '#7fe3ff', 5); }
     }
     if (this.prefs.impossibleMode) { const n = makeImpossible(song); this.e.toast(`IMPOSSIBLE MODE: +${n} notas`, '#ff4d6d', 4); }
+    if (this.prefs.doubleNotes) { const n = makeDoubleNotes(song); this.e.toast(`DOUBLE NOTES: +${n} notas`, '#ffb84d', 4); }
     this.chartInfo = chartStats(song);
     console.info('[chart]', this.opts.song, this.opts.diffName, JSON.stringify(this.chartInfo));
     if (this.chartInfo.notesOver8 > 0) this.e.toast(`Chart con notas de más de 8 teclas (${this.chartInfo.notesOver8}): India Engine solo soporta 4 teclas`, '#ffcc66', 6);
@@ -1582,7 +1583,7 @@ export class PlayState implements State {
     this.tweens.update(dt);
   }
 
-  scoreId() { return `${this.opts.mod}|${this.songName}|${this.opts.diffName}${this.prefs.impossibleMode ? '|impossible' : ''}`; }
+  scoreId() { return `${this.opts.mod}|${this.songName}|${this.opts.diffName}${this.prefs.impossibleMode ? '|impossible' : ''}${this.prefs.doubleNotes ? '|double' : ''}`; }
 
   private finishExit(finished: boolean) {
     if (this.exited) return;

@@ -92,6 +92,33 @@ export function makeImpossible(s: SwagSong): number {
   return added;
 }
 
+/**
+ * Double Notes: cada nota aparece con otra a la vez (en otra flecha del mismo lado). Si ya había un acorde de dos o más,
+ * se deja igual; no se ponen notas dentro de un sustain. Determinista. Devuelve cuántas notas se añadieron.
+ */
+export function makeDoubleNotes(s: SwagSong): number {
+  let seed = 7654321; for (const ch of (s.song ?? 'x')) seed = (seed * 33 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const held: Record<string, [number, number][]> = {};
+  for (const sec of s.notes) for (const n of sec.sectionNotes) if (n[2] > 0 && n[1] >= 0 && n[1] <= 7) (held[String(n[1])] ??= []).push([n[0], n[0] + n[2]]);
+  const busy = (col: number, t: number) => (held[String(col)] ?? []).some(([a, b]) => t >= a - 40 && t <= b + 40);
+  let added = 0;
+  for (const sec of s.notes) {
+    const orig = sec.sectionNotes.filter(n => n[1] >= 0 && n[1] <= 7);
+    const at = new Map<string, number[]>();                       // tiempo+grupo -> columnas usadas
+    for (const n of orig) { const k = `${Math.round(n[0] / 5)}|${n[1] > 3 ? 4 : 0}`; (at.get(k) ?? at.set(k, []).get(k)!).push(n[1]); }
+    for (const [k, cols] of at) {
+      if (cols.length >= 2) continue;
+      const grp = k.endsWith('|4') ? 4 : 0, t = orig.find(n => `${Math.round(n[0] / 5)}|${n[1] > 3 ? 4 : 0}` === k)![0];
+      const free = [0, 1, 2, 3].map(l => grp + l).filter(c => !cols.includes(c) && !busy(c, t));
+      if (!free.length) continue;
+      sec.sectionNotes.push([t, free[Math.floor(rnd() * free.length)], 0]); added++;
+    }
+    sec.sectionNotes.sort((a, b) => a[0] - b[0]);
+  }
+  return added;
+}
+
 /** Carga data/<cancion>/<cancion>[-dif].json con las mismas reglas que Song.hx (incluye charts viejos). */
 export async function loadChart(assets: Assets, songFolder: string, difficultySuffix: string, fileName?: string): Promise<SwagSong | null> {
   const folder = formatSongPath(songFolder);
