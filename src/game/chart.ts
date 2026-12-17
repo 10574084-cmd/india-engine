@@ -52,6 +52,46 @@ export function fixMirroredSections(s: SwagSong): number {
   return moved;
 }
 
+/**
+ * Impossible Mode: vuelve el chart muy difícil añadiendo notas (siempre a partir de las que ya hay, así
+ * la canción sigue el ritmo original): una nota extra a 1/8, streams a 1/16 y saltos (dos o tres flechas a la vez).
+ * Las notas largas no se tocan y no se ponen notas dentro de un sustain. Determinista (misma canción = mismo chart).
+ * Devuelve cuántas notas se añadieron.
+ */
+export function makeImpossible(s: SwagSong): number {
+  let seed = 1234567; for (const ch of (s.song ?? 'x')) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  // BPM vigente en cada sección
+  let bpm = s.bpm || 100, added = 0;
+  // sustains ocupados por carril: [inicio, fin] por (grupo, carril)
+  const held: Record<string, [number, number][]> = {};
+  for (const sec of s.notes) for (const n of sec.sectionNotes) if (n[2] > 0 && n[1] >= 0 && n[1] <= 7) (held[String(n[1])] ??= []).push([n[0], n[0] + n[2]]);
+  const busy = (col: number, t: number, tol: number) => (held[String(col)] ?? []).some(([a, b]) => t >= a - tol && t <= b + tol);
+  for (const sec of s.notes) {
+    if (sec.changeBPM && sec.bpm) bpm = sec.bpm;
+    const step = 60000 / bpm / 4;
+    const base = sec.sectionNotes.filter(n => n[1] >= 0 && n[1] <= 7 && !(n[2] > 0));
+    if (!base.length) continue;
+    const taken = new Set<string>(sec.sectionNotes.map(n => `${Math.round(n[0] / 5)}|${n[1]}`));
+    const add = (t: number, col: number) => {
+      const key = `${Math.round(t / 5)}|${col}`;
+      if (taken.has(key) || busy(col, t, step * 0.5)) return false;
+      taken.add(key); sec.sectionNotes.push([t, col, 0]); added++; return true;
+    };
+    for (const n of base) {
+      const grp = n[1] > 3 ? 4 : 0, lane = n[1] - grp;
+      const other = () => grp + ((lane + 1 + Math.floor(rnd() * 3)) % 4);
+      const r = rnd();
+      if (r < 0.85) add(n[0] + step * 2, other());                  // nota extra a 1/8
+      if (r < 0.50) { add(n[0] + step, other()); add(n[0] + step * 3, other()); } // stream a 1/16
+      if (rnd() < 0.40) add(n[0], other());                         // salto
+      if (rnd() < 0.08) { add(n[0], other()); add(n[0], other()); } // triple
+    }
+    sec.sectionNotes.sort((a, b) => a[0] - b[0]);
+  }
+  return added;
+}
+
 /** Carga data/<cancion>/<cancion>[-dif].json con las mismas reglas que Song.hx (incluye charts viejos). */
 export async function loadChart(assets: Assets, songFolder: string, difficultySuffix: string, fileName?: string): Promise<SwagSong | null> {
   const folder = formatSongPath(songFolder);
