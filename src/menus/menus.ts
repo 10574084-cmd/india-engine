@@ -451,13 +451,17 @@ export class MenuState implements State {
     }
     if (this.screen === 'controls') {
       this.text(ctx, 'CONTROLS', W / 2, 70, 56, 'center');
-      this.controlRows.forEach((row, i) => {
-        const y = 175 + i * 78;
+      const rows = this.controlRows, VISC = 8;
+      const firstC = Math.max(0, Math.min(rows.length - VISC, this.controlsSel - 4));
+      if (firstC > 0) this.text(ctx, '▲', W / 2, 118, 20, 'center', 0.6);
+      if (firstC + VISC < rows.length) this.text(ctx, '▼', W / 2, H - 78, 20, 'center', 0.6);
+      rows.slice(firstC, firstC + VISC).forEach((row, k) => {
+        const i = firstC + k, y = 160 + k * 62;
         const selected = i === this.controlsSel;
         if (selected) {
-          ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(250, y - 28, 780, 56);
+          ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(250, y - 26, 780, 52);
           ctx.strokeStyle = this.controlCapture === row.id ? '#ffcc66' : '#7fe3ff';
-          ctx.lineWidth = 3; ctx.strokeRect(250, y - 28, 780, 56); ctx.restore();
+          ctx.lineWidth = 3; ctx.strokeRect(250, y - 26, 780, 52); ctx.restore();
         }
         const assigned = row.id === 'hey'
           ? [this.e.prefs.freeplayHeyKey || 'Space']
