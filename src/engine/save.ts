@@ -42,6 +42,8 @@ export interface Prefs {
   impossibleMode: boolean;
   /** cada nota aparece con otra a la vez */
   doubleNotes: boolean;
+  /** modo 6K: 6 flechas por lado en todas las canciones */
+  sixKey: boolean;
   keys: Record<string, string[]>;
 }
 
@@ -51,9 +53,10 @@ export const defaultPrefs = (): Prefs => ({
   hideHud: false, timeBarType: 'Time Left', camZooms: true, scoreZoom: true, healthBarAlpha: 1,
   antialiasing: true, lowQuality: false, hitsoundVolume: 0, volume: 1, flashing: true, comboStacking: true, botplay: false,
   scrollSpeed: 0, practice: false, healthGain: 1, healthLoss: 1, scripts: {}, sserafimBf: false, disabledMods: [], fixMirroredCharts: true, swapSides: false, renderQuality: 'auto', richardTakeover: false, perfNoSplash: false, perfNoRatings: false, perfHideOppNotes: false, perfHideGf: false, perfSimpleBg: false, perfStaticBg: false, perfNoSmoothing: false, perfFps30: false, perfNoFx: false, perfNoCamFx: false, perfNoSongScripts: false, perfSkipCutscenes: false,
-  freeplayCharacterControls: false, freeplayHeyKey: 'Space', chartEditor: false, mod36Endings: false, impossibleMode: false, doubleNotes: false,
+  freeplayCharacterControls: false, freeplayHeyKey: 'Space', chartEditor: false, mod36Endings: false, impossibleMode: false, doubleNotes: false, sixKey: false,
   keys: {
     left: ['KeyA', 'ArrowLeft'], down: ['KeyS', 'ArrowDown'], up: ['KeyW', 'ArrowUp'], right: ['KeyD', 'ArrowRight'],
+    k60: ['KeyS'], k61: ['KeyD'], k62: ['KeyF'], k63: ['KeyJ'], k64: ['KeyK'], k65: ['KeyL'],
     accept: ['Enter', 'Space'], back: ['Escape', 'Backspace'], pause: ['Enter', 'Escape'], reset: ['KeyR'],
     uiLeft: ['KeyA', 'ArrowLeft'], uiDown: ['KeyS', 'ArrowDown'], uiUp: ['KeyW', 'ArrowUp'], uiRight: ['KeyD', 'ArrowRight'],
   },

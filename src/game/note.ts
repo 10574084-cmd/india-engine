@@ -6,6 +6,13 @@ export const COL_ARRAY = ['purple', 'blue', 'green', 'red'];
 export const DIR_ARRAY = ['left', 'down', 'up', 'right'];
 export const DIR_UP = ['LEFT', 'DOWN', 'UP', 'RIGHT'];
 export const SING_ANIMS = ['singLEFT', 'singDOWN', 'singUP', 'singRIGHT'];
+/** Modo de teclas: 4 (normal) o 6 (6K). En 6K las flechas son: izq, arriba, der | izq, abajo, der. */
+export const keyMode = { n: 4 };
+const KDIR6 = [0, 2, 3, 0, 1, 3];
+export const dirOf = (lane: number) => keyMode.n === 6 ? KDIR6[lane] ?? 0 : ((lane % 4) + 4) % 4;
+export const strumW = () => keyMode.n === 6 ? 84 : SWAG_WIDTH;
+export const noteScale = () => keyMode.n === 6 ? 0.52 : 0.7;
+export const pixelScale = () => keyMode.n === 6 ? 4.3 : 6;
 export const DEFAULT_NOTE_SKIN = 'noteSkins/NOTE_assets';
 
 export const ARROW_RGB: number[][] = [
@@ -98,7 +105,7 @@ export class StrumNote extends Sprite {
   constructor(x: number, y: number, noteData: number, player: number) {
     super(x, y);
     this.noteData = noteData; this.player = player;
-    this.rgb = ARROW_RGB[noteData];
+    this.rgb = ARROW_RGB[dirOf(noteData)];
   }
   playStrumAnim(name: string, force = false) {
     this.play(name, force);
@@ -137,13 +144,13 @@ export async function loadEndsAtlas(assets: Assets, skin: string): Promise<Atlas
 export function setupStrumAnims(s: StrumNote, atlas: Atlas, skin: string, pixel = false) {
   s.setAtlas(atlas);
   s.texture = skin;
-  const d = s.noteData;
+  const d = dirOf(s.noteData);
   if (pixel) {
     s.pixel = true; s.antialiasing = false;
     s.addByFrames('static', [d], 12, false);
     s.addByFrames('pressed', [4 + d, 8 + d], 12, false);
     s.addByFrames('confirm', [12 + d, 16 + d], 12, false);
-    s.scale.x = s.scale.y = 6;
+    s.scale.x = s.scale.y = pixelScale();
     s.updateHitbox();
     s.playStrumAnim('static');
     return;
@@ -156,7 +163,7 @@ export function setupStrumAnims(s: StrumNote, atlas: Atlas, skin: string, pixel 
   s.addByPrefix('static', 'arrow' + DIR_UP[d]);
   s.addByPrefix('pressed', name + ' press', 24, false);
   s.addByPrefix('confirm', name + ' confirm', 24, false);
-  s.scale.x = s.scale.y = 0.7;
+  s.scale.x = s.scale.y = noteScale();
   s.updateHitbox();
   s.playStrumAnim('static');
 }
@@ -165,15 +172,15 @@ export function setupNoteAnims(n: Note, atlas: Atlas, skin: string, pixel = fals
   n.setAtlas(atlas);
   n.texture = skin;
   if (pixel) {
-    n.addByFrames(COL_ARRAY[n.noteData % 4] + 'Scroll', [4 + n.noteData % 4], 12, true);
-    n.scale.x = n.scale.y = 6; n.antialiasing = false;
-    n.play(COL_ARRAY[n.noteData % 4] + 'Scroll');
+    n.addByFrames(COL_ARRAY[dirOf(n.noteData)] + 'Scroll', [4 + dirOf(n.noteData)], 12, true);
+    n.scale.x = n.scale.y = pixelScale(); n.antialiasing = false;
+    n.play(COL_ARRAY[dirOf(n.noteData)] + 'Scroll');
     n.updateHitbox();
     return;
   }
-  const c = COL_ARRAY[n.noteData % 4];
+  const c = COL_ARRAY[dirOf(n.noteData)];
   n.addByPrefix(c + 'Scroll', c + '0');
-  n.scale.x = n.scale.y = 0.7;
+  n.scale.x = n.scale.y = noteScale();
   n.play(c + 'Scroll');
   n.updateHitbox();
 }
