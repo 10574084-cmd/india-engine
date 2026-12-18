@@ -9,7 +9,7 @@ import { saveScore } from '../engine/save';
 import { SwagSong, loadChart, stageForSong, chartStats, fixMirroredSections, makeImpossible, makeDoubleNotes } from './chart';
 import { Character, preloadCharacter, clearCharCache } from './character';
 import {
-  Note, StrumNote, SWAG_WIDTH, COL_ARRAY, SING_ANIMS, DEFAULT_NOTE_SKIN, ARROW_RGB, ARROW_RGB_PIXEL,
+  Note, StrumNote, SWAG_WIDTH, keyMode, dirOf as laneDir, strumW, COL_ARRAY, SING_ANIMS, DEFAULT_NOTE_SKIN, ARROW_RGB, ARROW_RGB_PIXEL,
   loadNoteAtlas, loadEndsAtlas, setupNoteAnims, setupStrumAnims,
 } from './note';
 import { Bar, HealthIcon, loadIconAtlas } from './hud';
@@ -155,7 +155,7 @@ export class PlayState implements State {
   private fade = 0;
   private fadeTarget = 0;
   private endTimer = -1;
-  private keyHeld = [false, false, false, false];
+  private keyHeld = [false, false, false, false, false, false];
   private freeplaySingTimer = 0;
   private freeplaySingPending = false;
   private pendingChars = new Set<string>();
@@ -192,6 +192,7 @@ export class PlayState implements State {
 
   // ====================================================================== carga
   async init() {
+    keyMode.n = this.prefs.sixKey ? 6 : 4;
     const e = this.e, assets = e.assets;
     assets.currentMod = this.opts.mod;
     clearCharCache();
@@ -435,20 +436,21 @@ export class PlayState implements State {
     const mid = this.prefs.middleScroll, down = this.prefs.downScroll;
     const strumLineX = mid ? -278 : 42;
     const strumLineY = down ? H - 150 : 50;
-    for (let i = 0; i < 4; i++) {
+    const K = keyMode.n;
+    for (let i = 0; i < K; i++) {
       let targetAlpha = 1;
       if (player < 1) {
         if (!this.prefs.opponentStrums) targetAlpha = 0; else if (mid) targetAlpha = 0.35;
       }
       const s = new StrumNote(strumLineX, strumLineY, i, player);
-      s.rgb = (this.isPixelStage ? ARROW_RGB_PIXEL : ARROW_RGB)[i];
+      s.rgb = (this.isPixelStage ? ARROW_RGB_PIXEL : ARROW_RGB)[laneDir(i)];
       s.useRGBShader = !this.song.disableNoteRGB;
       s.downScroll = down;
       s.camera = 'hud';
       s.scrollFactor.x = s.scrollFactor.y = 0;
       if (this.noteAtlas) setupStrumAnims(s, this.noteAtlas, this.skin, this.isPixelStage);
-      s.x += SWAG_WIDTH * i + 50 + (W / 2) * player;
-      if (player === 0 && mid) { s.x += 310; if (i > 1) s.x += W / 2 + 25; }
+      s.x += strumW() * i + 50 + (W / 2) * player;
+      if (player === 0 && mid) { s.x += 310 - (K - 4) * 40; if (i >= K / 2) s.x += W / 2 + 25; }
       s.alpha = 0;
       this.tweens.tween(s, { alpha: targetAlpha }, 1, { ease: 'circOut', delay: 0.5 + 0.2 * i });
       (player === 1 ? this.playerStrums : this.opponentStrums).push(s);
@@ -462,11 +464,31 @@ export class PlayState implements State {
     this.unspawnNotes = [];
     let oldNote: Note | null = null;
     const off = this.prefs.noteOffset;
+    const six = keyMode.n === 6;
+    const CAND = [[0, 3, 1], [4, 1, 2], [1, 4, 5], [5, 2, 3]];   // carriles 6K por dirección original (izq, abajo, arriba, der)
+    const lastLane = [-1, -1];
     song.notes.forEach(sec => {
+      // 6K: se reparten las notas del chart de 4 teclas en 6 carriles (los acordes usan carriles distintos)
+      const lanes = new Map<any, number>();
+      if (six) {
+        const chord = new Map<string, number[]>();
+        const sorted = sec.sectionNotes.filter(x => +x[1] >= 0 && !isNaN(+x[0])).slice().sort((a, b) => +a[0] - +b[0]);
+        for (const sn of sorted) {
+          const raw = +sn[1]; let must = sec.mustHitSection; if (raw > 3) must = !must;
+          const side = must ? 1 : 0, key = Math.round(+sn[0] / 8) + '|' + side;
+          const used = chord.get(key) ?? chord.set(key, []).get(key)!;
+          const cand = CAND[((raw % 4) + 4) % 4], rot = Math.floor(+sn[0] / 37) % cand.length;
+          let pick = -1;
+          for (let k = 0; k < cand.length && pick < 0; k++) { const l = cand[(k + rot) % cand.length]; if (!used.includes(l) && l !== lastLane[side]) pick = l; }
+          if (pick < 0) for (let l = 0; l < 6 && pick < 0; l++) if (!used.includes(l)) pick = l;
+          if (pick < 0) pick = cand[0];
+          used.push(pick); lastLane[side] = pick; lanes.set(sn, pick);
+        }
+      }
       for (const sn of sec.sectionNotes) {
         const time = +sn[0], rawData = +sn[1];
         if (rawData < 0 || isNaN(time)) continue;
-        const data = ((rawData % 4) + 4) % 4;
+        const data = six ? (lanes.get(sn) ?? 0) : ((rawData % 4) + 4) % 4;
         let must = sec.mustHitSection;
         if (rawData > 3) must = !must;
         if (this.prefs.swapSides) must = !must;
@@ -512,7 +534,7 @@ export class PlayState implements State {
   applyNoteShader(n: Note) {
     if (!n.atlas) return;
     if (!n.useRGBShader) { n.srcOverride = null; return; }
-    let c = (this.isPixelStage ? ARROW_RGB_PIXEL : ARROW_RGB)[n.noteData];
+    let c = (this.isPixelStage ? ARROW_RGB_PIXEL : ARROW_RGB)[laneDir(n.noteData)];
     if ((n as any).hurtPalette) c = [0x101010, 0xff0000, 0x990022];
     n.srcOverride = n.atlas.recolored(c[0], c[1], c[2]);
   }
@@ -1011,7 +1033,7 @@ export class PlayState implements State {
       const sc = n.gfNote ? this.gf : this.boyfriend;
       if (held) {
         strum.playStrumAnim('confirm'); strum.resetAnim = 0;
-        if (!n.noAnimation && sc) { sc.holdTimer = 0; if (!sc.animName.startsWith(SING_ANIMS[n.noteData])) sc.playAnim(SING_ANIMS[n.noteData] + n.animSuffix, true); }
+        if (!n.noAnimation && sc) { sc.holdTimer = 0; if (!sc.animName.startsWith(SING_ANIMS[laneDir(n.noteData)])) sc.playAnim(SING_ANIMS[laneDir(n.noteData)] + n.animSuffix, true); }
         n.susTick += dt * 1000;
         while (n.susTick >= this.stepCrochet) { n.susTick -= this.stepCrochet; this.health += n.hitHealth * this.healthGain; }
         this.vocals && (this.vocals.volume = 1);
@@ -1033,7 +1055,7 @@ export class PlayState implements State {
       // oponente
       strum.playStrumAnim('confirm'); strum.resetAnim = this.stepCrochet * 1.5 / 1000;
       const oc = n.gfNote ? this.gf : this.dad;
-      if (oc && !n.noAnimation) { oc.holdTimer = 0; if (!oc.animName.startsWith(SING_ANIMS[n.noteData])) oc.playAnim(SING_ANIMS[n.noteData] + n.animSuffix, true); }
+      if (oc && !n.noAnimation) { oc.holdTimer = 0; if (!oc.animName.startsWith(SING_ANIMS[laneDir(n.noteData)])) oc.playAnim(SING_ANIMS[laneDir(n.noteData)] + n.animSuffix, true); }
       if (this.opponentVocals) this.opponentVocals.volume = 1; else if (this.vocals) this.vocals.volume = 1;
       if (remaining <= 0) n.susDone = true;
     }
@@ -1053,11 +1075,11 @@ export class PlayState implements State {
     const nowPerf = performance.now();
     const dirOf = (code: string) => {
       const acts = inp.actionOf(code);
-      for (const a of acts) { const i = ['left', 'down', 'up', 'right'].indexOf(a); if (i >= 0) return i; }
+      for (const a of acts) { const i = (keyMode.n === 6 ? ['k60', 'k61', 'k62', 'k63', 'k64', 'k65'] : ['left', 'down', 'up', 'right']).indexOf(a); if (i >= 0) return i; }
       return -1;
     };
     // estado de teclas sostenidas
-    for (let i = 0; i < 4; i++) this.keyHeld[i] = inp.pressed(['left', 'down', 'up', 'right'][i]);
+    for (let i = 0; i < keyMode.n; i++) this.keyHeld[i] = inp.pressed((keyMode.n === 6 ? ['k60', 'k61', 'k62', 'k63', 'k64', 'k65'] : ['left', 'down', 'up', 'right'])[i]);
     if (this.cpuControlled) {
       if (this.prefs.freeplayCharacterControls) for (const q of inp.queue) {
         if (!q.down) continue;
@@ -1082,7 +1104,7 @@ export class PlayState implements State {
   }
 
   private playFreeplaySing(key: number) {
-    const anim = SING_ANIMS[key];
+    const anim = SING_ANIMS[laneDir(key)];
     if (!this.prefs.freeplayCharacterControls || !anim || !this.boyfriend.hasAnim(anim)) return;
     this.boyfriend.playAnim(anim, true);
     this.boyfriend.holdTimer = 0;
@@ -1162,7 +1184,7 @@ export class PlayState implements State {
     const char = n.gfNote ? this.gf : this.boyfriend;
     if (char === this.boyfriend) this.freeplaySingPending = false;
     if (!n.noAnimation && char) {
-      char.playAnim(SING_ANIMS[n.noteData] + n.animSuffix, true);
+      char.playAnim(SING_ANIMS[laneDir(n.noteData)] + n.animSuffix, true);
       char.holdTimer = 0;
     }
     if (n.noteType === 'Hey!') {
@@ -1194,7 +1216,7 @@ export class PlayState implements State {
     this.scripts.call('opponentNoteHitPre', [idx, n.noteData, n.noteType, n.isSustainNote]);
     const char = n.gfNote ? this.gf : this.dad;
     if (n.noteType !== 'Hey!' && !n.noAnimation && char) {
-      char.playAnim(SING_ANIMS[n.noteData] + n.animSuffix, true); char.holdTimer = 0;
+      char.playAnim(SING_ANIMS[laneDir(n.noteData)] + n.animSuffix, true); char.holdTimer = 0;
     } else if (n.noteType === 'Hey!' && char?.hasAnim('hey')) { char.playAnim('hey', true); char.specialAnim = true; char.heyTimer = 0.6; }
     if (this.opponentVocals) this.opponentVocals.volume = 1; else if (this.vocals) this.vocals.volume = 1;
     const strum = this.opponentStrums[n.noteData];
@@ -1215,7 +1237,7 @@ export class PlayState implements State {
     this.totalPlayed++;
     this.recalcRating(true);
     const char = n.gfNote ? this.gf : this.boyfriend;
-    if (!n.noAnimation && char && char.hasMissAnimations && !hit) char.playAnim(SING_ANIMS[n.noteData] + 'miss' + n.animSuffix, true);
+    if (!n.noAnimation && char && char.hasMissAnimations && !hit) char.playAnim(SING_ANIMS[laneDir(n.noteData)] + 'miss' + n.animSuffix, true);
     if (!hit) this.e.audio.playSound(this.missBufs[Math.floor(Math.random() * 3)], 0.1 + Math.random() * 0.1);
     this.scripts.call('noteMiss', [idx, n.noteData, n.noteType, false]);
   }
@@ -1232,7 +1254,7 @@ export class PlayState implements State {
     this.e.audio.playSound(this.missBufs[Math.floor(Math.random() * 3)], 0.1 + Math.random() * 0.1);
     if (this.vocals) this.vocals.volume = 0;
     const b = this.boyfriend;
-    if (b.hasMissAnimations) b.playAnim(SING_ANIMS[key] + 'miss', true);
+    if (b.hasMissAnimations) b.playAnim(SING_ANIMS[laneDir(key)] + 'miss', true);
     this.scripts.call('noteMissPress', [key]);
   }
 
@@ -1324,10 +1346,10 @@ export class PlayState implements State {
     const strum = this.playerStrums[n.noteData];
     const s = new Sprite();
     s.setAtlas(this.splashAtlas);
-    const col = COL_ARRAY[n.noteData];
+    const col = COL_ARRAY[laneDir(n.noteData)];
     const v = 1 + Math.floor(Math.random() * 2);
     if (!s.addByPrefix('splash', `note splash ${col} ${v}`, 24, false) && !s.addByPrefix('splash', `note splash ${col}`, 24, false)) return;
-    const pal = (this.isPixelStage ? ARROW_RGB_PIXEL : ARROW_RGB)[n.noteData];
+    const pal = (this.isPixelStage ? ARROW_RGB_PIXEL : ARROW_RGB)[laneDir(n.noteData)];
     if (n.useRGBShader) s.srcOverride = this.splashAtlas.recolored(pal[0], pal[1], pal[2]);
     s.camera = 'hud'; s.scrollFactor.x = s.scrollFactor.y = 0;
     s.play('splash', true);
@@ -1583,11 +1605,12 @@ export class PlayState implements State {
     this.tweens.update(dt);
   }
 
-  scoreId() { return `${this.opts.mod}|${this.songName}|${this.opts.diffName}${this.prefs.impossibleMode ? '|impossible' : ''}${this.prefs.doubleNotes ? '|double' : ''}`; }
+  scoreId() { return `${this.opts.mod}|${this.songName}|${this.opts.diffName}${this.prefs.impossibleMode ? '|impossible' : ''}${this.prefs.doubleNotes ? '|double' : ''}${this.prefs.sixKey ? '|6k' : ''}`; }
 
   private finishExit(finished: boolean) {
     if (this.exited) return;
     this.exited = true;
+    keyMode.n = 4;
     this.opts.onExit({ finished, score: this.songScore });
   }
   private exited = false;
@@ -1672,12 +1695,12 @@ export class PlayState implements State {
       if (!n.hasSustain || !n.atlas) continue;
       if (this.prefs.perfHideOppNotes && !n.mustPress) continue;
       if (this.isPixelStage && this.endsAtlas) {
-        const ea = this.endsAtlas, d = n.noteData % 4;
+        const ea = this.endsAtlas, d = laneDir(n.noteData);
         const pal = ARROW_RGB_PIXEL[d];
         n.drawSustain(ctx, cam, { atlas: ea, piece: ea.frames[d], end: ea.frames[d + 4], src: n.useRGBShader ? ea.recolored(pal[0], pal[1], pal[2]) : ea.img } as any);
         continue;
       }
-      const col = COL_ARRAY[n.noteData];
+      const col = COL_ARRAY[laneDir(n.noteData)];
       const frames = n.atlas.frames;
       const piece = frames.find(f => f.name.startsWith(col + ' hold piece')), end = frames.find(f => f.name.startsWith(col + ' hold end'));
       n.drawSustain(ctx, cam, { atlas: n.atlas, piece, end });

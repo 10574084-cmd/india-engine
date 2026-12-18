@@ -158,3 +158,6 @@ El pack de Song342 trae dos dificultades extra para la misma canción (se eligen
 - **Bad Ending**: siempre fue Javier; flash rojo, "JAVIER" y la canción termina (en Psych además cierra el juego).
 La dificultad `36` (normal) no cambia. El script es `scripts/song342Endings.lua` dentro del pack.
 Los finales solo aparecen en Freeplay si activas **Ending for Mod36** en Options.
+
+## 6K Mode (Options)
+Todas las canciones con 6 flechas por lado (izq, arriba, der, izq, abajo, der). Las notas del chart de 4 teclas se reparten en los 6 carriles sin añadir notas (los acordes usan carriles distintos y se evitan repeticiones del mismo carril). Teclas por defecto `S D F J K L`, cambiables en Options > Controls. Tiene su propio récord.

@@ -142,13 +142,14 @@ export class MenuState implements State {
     }
   }
 
-  private get controlRows(): { id: 'up' | 'down' | 'left' | 'right' | 'hey'; label: string }[] {
+  private get controlRows(): { id: string; label: string }[] {
     return [
       { id: 'up', label: 'ARROW UP' },
       { id: 'down', label: 'ARROW DOWN' },
       { id: 'left', label: 'ARROW LEFT' },
       { id: 'right', label: 'ARROW RIGHT' },
       { id: 'hey', label: 'HEY!' },
+      ...['6K 1 (izq)', '6K 2 (arriba)', '6K 3 (der)', '6K 4 (izq)', '6K 5 (abajo)', '6K 6 (der)'].map((label, i) => ({ id: 'k6' + i, label })),
     ];
   }
 
@@ -201,6 +202,8 @@ export class MenuState implements State {
         get: () => !!p.impossibleMode, set: () => { p.impossibleMode = !p.impossibleMode; } },
       { name: 'Double Notes', toggle: true, desc: 'Cada nota aparece junto con otra a la vez (dos flechas a la vez). Tiene su propio récord.',
         get: () => !!p.doubleNotes, set: () => { p.doubleNotes = !p.doubleNotes; } },
+      { name: '6K Mode', toggle: true, desc: 'Todas las canciones con 6 flechas por lado (izq, arriba, der, izq, abajo, der). Las mismas notas, repartidas en 6 carriles; teclas en Controls (S D F J K L). Tiene su propio récord.',
+        get: () => !!p.sixKey, set: () => { p.sixKey = !p.sixKey; } },
       { name: 'Chart Editor', toggle: true, desc: 'Pulsa 7 en Freeplay o durante una canción para abrir el chart editor.',
         get: () => !!p.chartEditor, set: () => { p.chartEditor = !p.chartEditor; } },
       { name: 'Controls', desc: 'Cambia las teclas de las cuatro direcciones y la animación Hey.', get: () => true, set: () => { this.screen = 'controls'; this.controlsSel = 0; this.controlCapture = null; } },
@@ -252,7 +255,7 @@ export class MenuState implements State {
           prefs.freeplayHeyKey = code;
         } else if (row) {
           // solo se cambian las teclas de juego (left/down/up/right); las del menú (uiLeft…) no se tocan
-          for (const id of ['up', 'down', 'left', 'right']) {
+          for (const id of (row.id.startsWith('k6') ? ['k60', 'k61', 'k62', 'k63', 'k64', 'k65'] : ['up', 'down', 'left', 'right'])) {
             if (id === row.id) continue;
             prefs.keys[id] = (prefs.keys[id] ?? []).filter(k => k !== code);
           }
